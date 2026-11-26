@@ -16,9 +16,12 @@ const blocksRoutes = require('./routes/blocks.routes');
 const feesRoutes = require('./routes/fees.routes');
 const b2cRoutes = require('./routes/b2c.routes');
 const requestsRoutes = require('./routes/requests.routes');
+const assistantRoutes = require('./routes/assistant.routes');
 const compression = require('compression');
 
 const app = express();
+// Behind Render's proxy: lets req.ip be the real visitor (needed for the assistant's rate limit)
+app.set('trust proxy', 1);
 app.use(compression());
 // Health check for uptime monitors (no login, no database work)
 app.get('/health', (req, res) => {
@@ -41,6 +44,7 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/assistant', assistantRoutes);
 app.use('/api/listings', listingsRoutes);
 app.use('/api/reports', reportsRoutes);
 app.use('/api/admin', adminRoutes);

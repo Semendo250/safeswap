@@ -3,6 +3,8 @@ import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { AuthContext } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import ChatAssistant from './components/ChatAssistant';
+import InstallPrompt from './components/InstallPrompt';
 import Landing from './pages/Landing';
 import Browse from './pages/Browse';
 import Login from './pages/Login';
@@ -156,6 +158,8 @@ function App() {
         </Suspense>
       </div>
       {!hideFooter && <Footer />}
+            <ChatAssistant />
+      <InstallPrompt />
     </div>
   );
 }
