@@ -109,7 +109,7 @@ export default function InstallPrompt() {
     remember();
   }
 
-  if (!visible || pathname.startsWith('/admin')) return null;
+  if (!visible || pathname.startsWith('/admin') || pathname.startsWith('/chat')) return null;
 
   return (
     <>

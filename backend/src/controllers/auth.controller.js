@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const User = require('../models/User');
 const PasswordResetToken = require('../models/PasswordResetToken');
 const cloudinary = require('../config/cloudinary');
@@ -368,28 +369,58 @@ async function updateProfile(req, res) {
 }
 
 // POST /api/auth/forgot-password
+// Simple per-IP limit for the reset endpoints: 8 tries per 10 minutes
+const resetHits = new Map();
+function resetLimited(req) {
+  const now = Date.now();
+  const key = req.ip || 'unknown';
+  let e = resetHits.get(key);
+  if (!e || now > e.reset) {
+    e = { count: 0, reset: now + 10 * 60 * 1000 };
+    resetHits.set(key, e);
+  }
+  e.count += 1;
+  return e.count > 8;
+}
+
+const RESET_TOKEN_MS = 15 * 60 * 1000;
+const RESET_MISMATCH = 'The email and phone number do not match any account. Check them and try again.';
+
+// POST /api/auth/forgot-password   body: { email, phone }
+// No email is sent: the token is shown on screen, but only if the email AND the registered phone match.
 async function forgotPassword(req, res) {
   try {
-    const { email } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase() });
-
-    if (user) {
-      const token = generateOtp();
-      await PasswordResetToken.deleteMany({ email: user.email });
-      await PasswordResetToken.create({ email: user.email, token });
-      try {
-        await withTimeout(sendOtpEmail(user.email, token), EMAIL_TIMEOUT_MS, 'Email sending timed out');
-      } catch (mailErr) {
-        console.error('Forgot password: could not send the reset email:', mailErr.message);
-      }
+    if (resetLimited(req)) {
+      return res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
+    }
+    const email = String(req.body.email || '').toLowerCase().trim();
+    const phone = normalizeKenyanPhone(String(req.body.phone || '').trim());
+    if (!email || !phone) {
+      return res.status(400).json({ error: 'Enter your registered email and phone number.' });
     }
 
-    res.json({ message: 'If an account exists for this email, a reset code has been sent.' });
+    const user = await User.findOne({ email });
+    if (!user || !user.phone || user.phone !== phone) {
+      return res.status(404).json({ error: RESET_MISMATCH });
+    }
+    if (user.role === 'admin') {
+      return res.status(403).json({ error: 'Admin passwords cannot be reset here. Contact the developer.' });
+    }
+    if (user.isBanned) return res.status(403).json({ error: 'Account banned' });
+
+    const token = crypto.randomBytes(32).toString('hex'); // 64 characters
+    await PasswordResetToken.deleteMany({ email: user.email });
+    await PasswordResetToken.create({ email: user.email, token });
+
+    res.json({
+      token,
+      expiresInMinutes: RESET_TOKEN_MS / 60000,
+      message: 'Reset token created. Enter your new password to finish.',
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 }
-
 // POST /api/auth/reset-password
 async function resetPassword(req, res) {
   try {
@@ -402,9 +433,17 @@ async function resetPassword(req, res) {
       });
     }
 
-    const record = await PasswordResetToken.findOne({ email: email.toLowerCase(), token });
-    if (!record) {
-      return res.status(400).json({ error: 'Invalid or expired reset code' });
+    if (resetLimited(req)) {
+      return res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
+    }
+    const record = await PasswordResetToken.findOne({
+      email: String(email || '').toLowerCase().trim(),
+      token: String(token || '').trim(),
+    });
+    const age = record && record.createdAt ? Date.now() - new Date(record.createdAt).getTime() : 0;
+    if (!record || age > RESET_TOKEN_MS) {
+      if (record) await PasswordResetToken.deleteOne({ _id: record._id });
+      return res.status(400).json({ error: 'Invalid or expired reset token. Please start again.' });
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);

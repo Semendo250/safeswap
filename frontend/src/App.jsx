@@ -51,6 +51,7 @@ const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
 const Profile = lazyPage(() => import('./pages/Profile'));
 const Terms = lazyPage(() => import('./pages/Terms'));
 const Privacy = lazyPage(() => import('./pages/Privacy'));
+const AssistantStats = lazyPage(() => import('./pages/admin/Assistant'));
 const Support = lazyPage(() => import('./pages/Support'));
 const MyComplaints = lazyPage(() => import('./pages/MyComplaints'));
 const MyPurchases = lazyPage(() => import('./pages/MyPurchases'));
@@ -114,6 +115,7 @@ function App() {
       <div className="app-main">
         <Suspense fallback={<PageLoading />}>
           <Routes>
+                        <Route path="/admin/assistant" element={<AssistantStats />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />

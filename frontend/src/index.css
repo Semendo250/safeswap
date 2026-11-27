@@ -917,3 +917,6 @@ a.lc-card:active { transform: scale(0.985); }
   font-size: 12px; color: var(--color-muted);
 }
 .lc-seller { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Keep footer links clear of the floating assistant bubble */
+.sf-wrap { padding-bottom: 84px; }
+.sf-compact { padding-bottom: 84px; }

@@ -1,10 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { AuthContext } from '../context/AuthContext';
 import { askAssistant } from '../api/assistant.api';
 
 const GREETING = {
   role: 'assistant',
   text: "Hi! I'm the SafeSwap Assistant. I can help with listing, buying, payments, safe meetups and your account. What would you like to know?",
+  greeting: true,
+};
+
+const ADMIN_GREETING = {
+  role: 'assistant',
+  text: "Hi admin! I'm the SafeSwap Assistant in admin mode. Ask what needs your attention, get a money overview, paste an ID to look it up, get a review checklist, or have me draft a reply. I can only read and suggest. You take the actions.",
   greeting: true,
 };
 
@@ -16,12 +23,21 @@ const SUGGESTIONS = [
   'Who built SafeSwap?',
 ];
 
-const STORAGE_KEY = 'sw_assistant_chat';
+const ADMIN_SUGGESTIONS = [
+  'What needs my attention?',
+  'Money overview',
+  'How do I review verifications?',
+  'Draft a reply to a complaint',
+  'Draft a broadcast announcement',
+];
+
+const KEY_USER = 'sw_assistant_chat';
+const KEY_ADMIN = 'sw_assistant_chat_admin';
 const MAX_LEN = 500;
 
-function loadSaved() {
+function loadSaved(isAdmin) {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(isAdmin ? KEY_ADMIN : KEY_USER);
     if (raw) {
       const arr = JSON.parse(raw);
       if (Array.isArray(arr) && arr.length) return arr;
@@ -29,29 +45,55 @@ function loadSaved() {
   } catch (e) {
     // storage unavailable, start fresh
   }
-  return [GREETING];
+  return [isAdmin ? ADMIN_GREETING : GREETING];
 }
 
 export default function ChatAssistant() {
   const { pathname } = useLocation();
+  const { user } = useContext(AuthContext);
+  const isAdmin = user?.role === 'admin';
+  const storageKey = isAdmin ? KEY_ADMIN : KEY_USER;
+
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState(loadSaved);
+  const [messages, setMessages] = useState(() => loadSaved(isAdmin));
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
+  const prevAdmin = useRef(isAdmin);
 
   // On the chat page the send box sits at the bottom, so lift the bubble above it
-  const bubbleBottom = pathname.startsWith('/chat') ? 88 : 16;
+  const onChatPage = pathname.startsWith('/chat');
+  const bubbleBottom = onChatPage || pathname.startsWith('/messages') ? 88 : 16;
   const panelBottom = bubbleBottom + 72;
+  
+  // Close the panel when moving to another page
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  // Logging in or out as admin switches to a separate chat, and the admin chat is wiped on leaving
+  useEffect(() => {
+    if (prevAdmin.current === isAdmin) return;
+    if (prevAdmin.current) {
+      try {
+        sessionStorage.removeItem(KEY_ADMIN);
+      } catch (e) {
+        // ignore
+      }
+    }
+    prevAdmin.current = isAdmin;
+    setMessages(loadSaved(isAdmin));
+    setInput('');
+  }, [isAdmin]);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-30)));
+      sessionStorage.setItem(storageKey, JSON.stringify(messages.slice(-30)));
     } catch (e) {
       // ignore
     }
-  }, [messages]);
+  }, [messages]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -73,8 +115,9 @@ export default function ChatAssistant() {
     const message = (text ?? input).trim();
     if (!message || loading) return;
 
+    // Database lookups (source "data") are never sent back to the AI as history
     const history = messages
-      .filter((m) => !m.greeting && !m.error)
+      .filter((m) => !m.greeting && !m.error && m.source !== 'data')
       .slice(-6)
       .map((m) => ({ role: m.role, text: m.text }));
 
@@ -84,7 +127,10 @@ export default function ChatAssistant() {
 
     try {
       const res = await askAssistant(message, history);
-      setMessages((prev) => [...prev, { role: 'assistant', text: res.data.reply }]);
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: res.data.reply, links: res.data.links || [], source: res.data.source },
+      ]);
     } catch (err) {
       const msg =
         err.response?.data?.error ||
@@ -103,9 +149,11 @@ export default function ChatAssistant() {
   }
 
   function newChat() {
-    setMessages([GREETING]);
+    setMessages([isAdmin ? ADMIN_GREETING : GREETING]);
     setInput('');
   }
+
+  const chips = isAdmin ? ADMIN_SUGGESTIONS : SUGGESTIONS;
 
   return (
     <>
@@ -117,6 +165,9 @@ export default function ChatAssistant() {
           cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.25); z-index: 900;
         }
         button.swa-bubble:hover { background: var(--color-primary-dark); color: #fff; }
+                @media (max-width: 767px) {
+          button.swa-bubble.swa-hide-sm { display: none; }
+        }
 
         .swa-panel {
           position: fixed; right: 16px; width: 380px; max-width: calc(100vw - 32px);
@@ -135,8 +186,12 @@ export default function ChatAssistant() {
           display: flex; align-items: center; justify-content: center;
         }
         .swa-logo img { width: 22px; height: 22px; display: block; }
-        .swa-title { font-size: 15px; font-weight: 700; line-height: 1.2; }
+        .swa-title { font-size: 15px; font-weight: 700; line-height: 1.2; display: flex; align-items: center; gap: 6px; }
         .swa-sub { font-size: 12px; opacity: 0.85; }
+        .swa-adminTag {
+          font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+          padding: 2px 6px; border-radius: 999px; background: #fff; color: var(--color-primary);
+        }
         button.swa-hbtn {
           min-width: 0; width: auto; height: 32px; padding: 0 8px; margin: 0; align-self: auto;
           border: none; border-radius: 8px; background: transparent; color: #fff;
@@ -161,6 +216,14 @@ export default function ChatAssistant() {
           border-bottom-right-radius: 4px;
         }
         .swa-msg.err { color: var(--color-warning); }
+
+        .swa-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        a.swa-link {
+          display: inline-block; padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+          border: 1px solid var(--color-teal); color: var(--color-teal); background: var(--color-card);
+          text-decoration: none; white-space: normal;
+        }
+        a.swa-link:hover { background: var(--color-teal); color: #fff; text-decoration: none; }
 
         .swa-dots i {
           display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%;
@@ -212,8 +275,11 @@ export default function ChatAssistant() {
               <img src="/logo-icon.svg" alt="" />
             </span>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="swa-title">SafeSwap Assistant</div>
-              <div className="swa-sub">Ask me about SafeSwap</div>
+              <div className="swa-title">
+                SafeSwap Assistant
+                {isAdmin && <span className="swa-adminTag">Admin</span>}
+              </div>
+              <div className="swa-sub">{isAdmin ? 'Read-only admin helper' : 'Ask me about SafeSwap'}</div>
             </div>
             <button type="button" className="swa-hbtn" onClick={newChat}>
               New chat
@@ -230,12 +296,21 @@ export default function ChatAssistant() {
                 className={`swa-msg ${m.role === 'user' ? 'user' : 'bot'}${m.error ? ' err' : ''}`}
               >
                 {m.text}
+                {m.links && m.links.length > 0 && (
+                  <div className="swa-links">
+                    {m.links.map((l) => (
+                      <Link key={l.to + l.label} to={l.to} className="swa-link" onClick={() => setOpen(false)}>
+                        {l.label} →
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
 
             {messages.length <= 1 && !loading && (
               <div className="swa-chips">
-                {SUGGESTIONS.map((s) => (
+                {chips.map((s) => (
                   <button key={s} type="button" className="swa-chip" onClick={() => send(s)}>
                     {s}
                   </button>
@@ -261,7 +336,7 @@ export default function ChatAssistant() {
               type="text"
               value={input}
               maxLength={MAX_LEN}
-              placeholder="Ask about SafeSwap..."
+              placeholder={isAdmin ? 'Ask, paste an ID, or request a draft...' : 'Ask about SafeSwap...'}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
               aria-label="Type your question"
@@ -281,14 +356,20 @@ export default function ChatAssistant() {
           </div>
 
           <div className="swa-foot">
-            Need more help? <Link to="/support" onClick={() => setOpen(false)}>Visit Support</Link>
+            {isAdmin ? (
+              'Admin mode: I only read and suggest. You take the actions.'
+            ) : (
+              <>
+                Need more help? <Link to="/support" onClick={() => setOpen(false)}>Visit Support</Link>
+              </>
+            )}
           </div>
         </div>
       )}
 
       <button
         type="button"
-        className="swa-bubble"
+        className={onChatPage ? 'swa-bubble swa-hide-sm' : 'swa-bubble'}
         style={{ bottom: bubbleBottom }}
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Close SafeSwap Assistant' : 'Open SafeSwap Assistant'}
