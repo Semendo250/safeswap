@@ -96,7 +96,7 @@ async function askGemini(message, history, isAdmin) {
   if (!key) return null;
 
   const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const thinking = (process.env.GEMINI_THINKING || 'low').toLowerCase(); // low, medium, high... or "default" to skip
 
   const body = {
     systemInstruction: { parts: [{ text: isAdmin ? ADMIN_PROMPT : SYSTEM_PROMPT }] },
@@ -104,35 +104,52 @@ async function askGemini(message, history, isAdmin) {
     generationConfig: { temperature: 0.3, maxOutputTokens: isAdmin ? 900 : 500 },
   };
 
-  // Short support answers do not need heavy "thinking". Each model family names this setting differently.
-  const thinking = (process.env.GEMINI_THINKING || 'low').toLowerCase(); // low, medium, high... or "default" to skip
-  if (model.includes('2.5-flash')) {
-    body.generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  } else if (thinking && thinking !== 'default') {
-    body.generationConfig.thinkingConfig = { thinkingLevel: thinking };
-  }
+  // Main model first, then a steadier backup if the main one is overloaded or slow
+  const MODELS = [model, process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash'].filter(
+    (m, i, a) => a.indexOf(m) === i
+  );
 
-  const send = (payload) =>
-    axios.post(url, payload, {
+  const post = (m, payload) =>
+    axios.post(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, payload, {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       timeout: 13000,
     });
 
-  let res;
-  try {
-    res = await send(body);
-  } catch (err) {
-    const status = err.response?.status;
-    if (status === 400 && body.generationConfig.thinkingConfig) {
-      // The model rejected the thinking setting: retry once without it
-      delete body.generationConfig.thinkingConfig;
-      res = await send(body);
-    } else if (err.code === 'ECONNABORTED' || status === 429 || status >= 500) {
-      res = await send(body); // one quick retry for a timeout or a temporary Google error
-    } else {
-      throw err;
+  let res = null;
+  let lastErr = null;
+
+  for (const m of MODELS) {
+    const payload = JSON.parse(JSON.stringify(body));
+    // Each model family names the thinking setting differently
+    if (m.includes('2.5-flash')) {
+      payload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    } else if (thinking && thinking !== 'default') {
+      payload.generationConfig.thinkingConfig = { thinkingLevel: thinking };
+    }
+
+    try {
+      res = await post(m, payload);
+      break;
+    } catch (err) {
+      lastErr = err;
+
+      // The model rejected the thinking setting: retry the same model once without it
+      if (err.response?.status === 400 && payload.generationConfig.thinkingConfig) {
+        try {
+          delete payload.generationConfig.thinkingConfig;
+          res = await post(m, payload);
+          break;
+        } catch (err2) {
+          lastErr = err2;
+        }
+      }
+
+      // Timeout, 429 or 5xx: try the next model. Anything else is a real error.
+      const s = lastErr.response?.status;
+      if (!(lastErr.code === 'ECONNABORTED' || s === 429 || s >= 500)) throw lastErr;
     }
   }
+  if (!res) throw lastErr;
 
   const parts = res.data?.candidates?.[0]?.content?.parts || [];
   // Skip any "thought" parts so only the real answer is shown
