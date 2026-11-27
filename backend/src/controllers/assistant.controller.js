@@ -101,7 +101,7 @@ async function askGemini(message, history, isAdmin) {
   const body = {
     systemInstruction: { parts: [{ text: isAdmin ? ADMIN_PROMPT : SYSTEM_PROMPT }] },
     contents: buildContents(history, message),
-    generationConfig: { temperature: 0.3, maxOutputTokens: isAdmin ? 900 : 500 },
+    generationConfig: { temperature: 0.3, maxOutputTokens: isAdmin ? 3000 : 2000 },
   };
 
   // Main model first, then a steadier backup if the main one is overloaded or slow
@@ -151,13 +151,19 @@ async function askGemini(message, history, isAdmin) {
   }
   if (!res) throw lastErr;
 
-  const parts = res.data?.candidates?.[0]?.content?.parts || [];
+  const candidate = res.data?.candidates?.[0];
+  if (candidate?.finishReason === 'MAX_TOKENS') {
+    console.error('Assistant AI reply was cut off (MAX_TOKENS)');
+  }
+  const parts = candidate?.content?.parts || [];
   // Skip any "thought" parts so only the real answer is shown
   const text = parts
     .filter((p) => !p.thought)
     .map((p) => p.text || '')
     .join('')
     .trim();
+  // A cut-off fragment is worse than the built-in answer
+  if (candidate?.finishReason === 'MAX_TOKENS' && text.length < 40) return null;
   return text || null;
 }
 
