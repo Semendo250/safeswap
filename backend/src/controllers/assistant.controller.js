@@ -132,6 +132,7 @@ async function askGemini(message, history, isAdmin) {
       break;
     } catch (err) {
       lastErr = err;
+      console.error(`Assistant model ${m} failed:`, err.response?.status || '', err.message);
 
       // The model rejected the thinking setting: retry the same model once without it
       if (err.response?.status === 400 && payload.generationConfig.thinkingConfig) {
@@ -146,7 +147,7 @@ async function askGemini(message, history, isAdmin) {
 
       // Timeout, 429 or 5xx: try the next model. Anything else is a real error.
       const s = lastErr.response?.status;
-      if (!(lastErr.code === 'ECONNABORTED' || s === 429 || s >= 500)) throw lastErr;
+      if (!(lastErr.code === 'ECONNABORTED' || s === 404 || s === 429 || s >= 500)) throw lastErr;
     }
   }
   if (!res) throw lastErr;
