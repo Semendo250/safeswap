@@ -48,6 +48,10 @@ function loadSaved(isAdmin) {
   return [isAdmin ? ADMIN_GREETING : GREETING];
 }
 
+function isPhoneScreen() {
+  return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
+}
+
 export default function ChatAssistant() {
   const { pathname } = useLocation();
   const { user } = useContext(AuthContext);
@@ -60,13 +64,14 @@ export default function ChatAssistant() {
   const [loading, setLoading] = useState(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
+  const panelRef = useRef(null);
   const prevAdmin = useRef(isAdmin);
 
   // On the chat page the send box sits at the bottom, so lift the bubble above it
   const onChatPage = pathname.startsWith('/chat');
   const bubbleBottom = onChatPage || pathname.startsWith('/messages') ? 88 : 16;
   const panelBottom = bubbleBottom + 72;
-  
+
   // Close the panel when moving to another page
   useEffect(() => {
     setOpen(false);
@@ -99,16 +104,45 @@ export default function ChatAssistant() {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, loading, open]);
 
+  // Escape closes. On phones the page behind is locked while the chat is open.
   useEffect(() => {
     if (!open) return undefined;
     function onKey(e) {
       if (e.key === 'Escape') setOpen(false);
     }
     document.addEventListener('keydown', onKey);
-    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
-      inputRef.current?.focus();
+
+    const phone = isPhoneScreen();
+    const prevOverflow = document.body.style.overflow;
+    if (phone) document.body.style.overflow = 'hidden';
+    else if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
+  // Phones: keep the panel above the on-screen keyboard
+  useEffect(() => {
+    if (!open) return undefined;
+    const vv = window.visualViewport;
+    const el = panelRef.current;
+    if (!vv || !el) return undefined;
+
+    function update() {
+      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      el.style.setProperty('--swa-kb', `${kb}px`);
+      el.style.setProperty('--swa-vh', `${vv.height}px`);
+      if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-    return () => document.removeEventListener('keydown', onKey);
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
   }, [open]);
 
   async function send(text) {
@@ -140,7 +174,8 @@ export default function ChatAssistant() {
       setLoading(false);
     }
   }
-    // Removes the failed attempt (the error bubble and the question before it) and sends the question again
+
+  // Removes the failed attempt (the error bubble and the question before it) and sends the question again
   function retry(text) {
     if (loading) return;
     setMessages((prev) => {
@@ -168,118 +203,155 @@ export default function ChatAssistant() {
   return (
     <>
       <style>{`
+        /* ---------- floating bubble ---------- */
         button.swa-bubble {
           position: fixed; right: 16px; width: 56px; height: 56px; min-width: 0; padding: 0;
           border: none; border-radius: 50%; background: var(--color-primary); color: #fff;
           display: flex; align-items: center; justify-content: center; align-self: auto;
-          cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.25); z-index: 900;
+          cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.3); z-index: 900;
         }
         button.swa-bubble:hover { background: var(--color-primary-dark); color: #fff; }
-                @media (max-width: 767px) {
-          button.swa-bubble.swa-hide-sm { display: none; }
-        }
 
+        /* ---------- dimmed backdrop (phones only) ---------- */
+        .swa-backdrop { display: none; }
+
+        /* ---------- panel: floating card on desktop ---------- */
         .swa-panel {
-          position: fixed; right: 16px; width: 380px; max-width: calc(100vw - 32px);
-          height: 520px; max-height: calc(100dvh - 170px);
+          position: fixed; right: 16px; bottom: var(--swa-bottom, 88px);
+          width: 390px; max-width: calc(100vw - 32px);
+          height: 540px; max-height: calc(100dvh - 170px);
           display: flex; flex-direction: column; box-sizing: border-box;
           background: var(--color-card); border: 1px solid var(--color-border);
-          border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+          border-radius: 18px; box-shadow: 0 16px 48px rgba(0,0,0,0.35);
           overflow: hidden; z-index: 901;
         }
+
         .swa-head {
-          display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px;
+          display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px;
           background: var(--color-primary); color: #fff; flex-shrink: 0;
         }
         .swa-logo {
-          width: 34px; height: 34px; border-radius: 50%; background: #fff; flex-shrink: 0;
+          width: 36px; height: 36px; border-radius: 50%; background: #fff; flex-shrink: 0;
           display: flex; align-items: center; justify-content: center;
         }
-        .swa-logo img { width: 22px; height: 22px; display: block; }
-        .swa-title { font-size: 15px; font-weight: 700; line-height: 1.2; display: flex; align-items: center; gap: 6px; }
-        .swa-sub { font-size: 12px; opacity: 0.85; }
+        .swa-logo img { width: 24px; height: 24px; display: block; }
+        .swa-title { font-size: 16px; font-weight: 700; line-height: 1.2; display: flex; align-items: center; gap: 6px; }
+        .swa-sub { display: flex; align-items: center; gap: 5px; font-size: 12px; opacity: 0.9; }
+        .swa-sub i { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; display: inline-block; }
         .swa-adminTag {
           font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
           padding: 2px 6px; border-radius: 999px; background: #fff; color: var(--color-primary);
         }
         button.swa-hbtn {
-          min-width: 0; width: auto; height: 32px; padding: 0 8px; margin: 0; align-self: auto;
-          border: none; border-radius: 8px; background: transparent; color: #fff;
+          min-width: 0; width: auto; height: 34px; padding: 0 10px; margin: 0; align-self: auto;
+          border: 1px solid rgba(255,255,255,0.45); border-radius: 999px; background: transparent; color: #fff;
           font-size: 13px; font-weight: 600; cursor: pointer;
         }
-        button.swa-hbtn:hover { background: rgba(255,255,255,0.18); color: #fff; }
+        button.swa-hbtn:hover { background: rgba(255,255,255,0.18); color: #fff; border-color: rgba(255,255,255,0.45); }
+        button.swa-hbtn.icon { width: 34px; padding: 0; border: none; font-size: 18px; line-height: 1; }
 
+        /* ---------- messages ---------- */
         .swa-list {
-          flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column;
-          gap: 8px; background: var(--color-card); overscroll-behavior: contain;
+          flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column;
+          gap: 12px; background: var(--color-bg); overscroll-behavior: contain;
         }
         .swa-msg {
-          max-width: 85%; padding: 9px 12px; border-radius: 14px; font-size: 14px;
-          line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+          max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 15px;
+          line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
         }
         .swa-msg.bot {
-          align-self: flex-start; background: var(--color-surface); color: var(--color-ink);
-          border-bottom-left-radius: 4px;
+          align-self: flex-start; background: var(--color-card); color: var(--color-ink);
+          border: 1px solid var(--color-border); border-bottom-left-radius: 4px;
         }
         .swa-msg.user {
           align-self: flex-end; background: var(--color-primary); color: #fff;
           border-bottom-right-radius: 4px;
         }
-        .swa-msg.err { color: var(--color-warning); }
+        .swa-msg.err { color: var(--color-warning); background: var(--color-warning-bg); border-color: transparent; }
 
-        .swa-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .swa-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
         a.swa-link {
-          display: inline-block; padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+          display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
           border: 1px solid var(--color-teal); color: var(--color-teal); background: var(--color-card);
           text-decoration: none; white-space: normal;
         }
         a.swa-link:hover { background: var(--color-teal); color: #fff; text-decoration: none; }
 
         .swa-dots i {
-          display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%;
+          display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%;
           background: var(--color-muted); animation: swa-blink 1.2s infinite ease-in-out;
         }
         .swa-dots i:nth-child(2) { animation-delay: 0.2s; }
         .swa-dots i:nth-child(3) { animation-delay: 0.4s; }
         @keyframes swa-blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 
-        .swa-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+        .swa-chips { display: flex; flex-wrap: wrap; gap: 8px; }
         button.swa-chip {
-          min-width: 0; width: auto; height: auto; margin: 0; padding: 6px 10px; align-self: auto;
-          border: 1px solid var(--color-border); border-radius: 999px;
-          background: var(--color-card); color: var(--color-ink);
-          font-size: 13px; font-weight: 500; cursor: pointer;
+          min-width: 0; width: auto; height: auto; margin: 0; padding: 8px 12px; align-self: auto;
+          border: 1px solid var(--color-teal); border-radius: 999px;
+          background: var(--color-card); color: var(--color-teal);
+          font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left;
         }
-        button.swa-chip:hover { border-color: var(--color-teal); color: var(--color-teal); background: var(--color-card); }
+        button.swa-chip:hover { background: var(--color-teal); color: #fff; border-color: var(--color-teal); }
+        [data-theme="dark"] button.swa-chip:hover { color: #0e1518; }
 
+        /* ---------- input ---------- */
         .swa-inputrow {
           display: flex; align-items: center; gap: 8px; padding: 10px 12px;
           border-top: 1px solid var(--color-border); background: var(--color-card); flex-shrink: 0;
         }
         input.swa-input {
-          flex: 1; min-width: 0; width: auto; box-sizing: border-box; height: 40px; margin: 0;
-          padding: 0 14px; border: 1px solid var(--color-border); border-radius: 20px;
+          flex: 1; min-width: 0; width: auto; box-sizing: border-box; height: 44px; margin: 0;
+          padding: 0 16px; border: 1px solid var(--color-border); border-radius: 22px;
           background: var(--color-surface); color: var(--color-ink); font-size: 16px; outline: none;
         }
         input.swa-input:focus { border-color: var(--color-teal); }
         button.swa-send {
-          width: 40px; height: 40px; min-width: 0; padding: 0; margin: 0; flex-shrink: 0;
+          width: 44px; height: 44px; min-width: 0; padding: 0; margin: 0; flex-shrink: 0;
           align-self: auto; border: none; border-radius: 50%;
           background: var(--color-primary); color: #fff; cursor: pointer;
           display: flex; align-items: center; justify-content: center;
         }
         button.swa-send:hover { background: var(--color-primary-dark); color: #fff; }
-        button.swa-send:disabled { opacity: 0.5; cursor: default; }
+        button.swa-send:disabled { opacity: 0.45; cursor: default; }
 
         .swa-foot {
-          padding: 0 12px 10px; font-size: 12px; text-align: center;
+          padding: 0 12px 10px; font-size: 12.5px; text-align: center;
           color: var(--color-muted); background: var(--color-card); flex-shrink: 0;
         }
         .swa-foot a { color: var(--color-teal); font-weight: 600; }
+
+        /* ---------- phones: bottom sheet ---------- */
+        @media (max-width: 767px) {
+          .swa-backdrop {
+            display: block; position: fixed; inset: 0; z-index: 899;
+            background: rgba(0, 0, 0, 0.55);
+          }
+          .swa-panel {
+            left: 0; right: 0; width: 100%; max-width: 100%;
+            bottom: var(--swa-kb, 0px);
+            height: min(calc(var(--swa-vh, 100dvh) * 0.9), 720px); max-height: none;
+            border-radius: 20px 20px 0 0; border-left: none; border-right: none; border-bottom: none;
+            box-shadow: 0 -8px 40px rgba(0,0,0,0.45);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            background: var(--color-card);
+          }
+          /* the header already has a close button, so hide the bubble while the chat is open */
+          button.swa-bubble.swa-open { display: none; }
+          button.swa-bubble.swa-hide-sm { display: none; }
+        }
       `}</style>
 
+      {open && <div className="swa-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />}
+
       {open && (
-        <div className="swa-panel" role="dialog" aria-label="SafeSwap Assistant" style={{ bottom: panelBottom }}>
+        <div
+          ref={panelRef}
+          className="swa-panel"
+          role="dialog"
+          aria-label="SafeSwap Assistant"
+          style={{ '--swa-bottom': `${panelBottom}px` }}
+        >
           <div className="swa-head">
             <span className="swa-logo">
               <img src="/logo-icon.svg" alt="" />
@@ -289,12 +361,15 @@ export default function ChatAssistant() {
                 SafeSwap Assistant
                 {isAdmin && <span className="swa-adminTag">Admin</span>}
               </div>
-              <div className="swa-sub">{isAdmin ? 'Read-only admin helper' : 'Ask me about SafeSwap'}</div>
+              <div className="swa-sub">
+                <i />
+                {isAdmin ? 'Read-only admin helper' : 'Ask me about SafeSwap'}
+              </div>
             </div>
             <button type="button" className="swa-hbtn" onClick={newChat}>
               New chat
             </button>
-            <button type="button" className="swa-hbtn" onClick={() => setOpen(false)} aria-label="Close assistant">
+            <button type="button" className="swa-hbtn icon" onClick={() => setOpen(false)} aria-label="Close assistant">
               ✕
             </button>
           </div>
@@ -365,7 +440,7 @@ export default function ChatAssistant() {
               disabled={loading || !input.trim()}
               aria-label="Send message"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m22 2-7 20-4-9-9-4 20-7z" />
                 <path d="M22 2 11 13" />
               </svg>
@@ -386,7 +461,7 @@ export default function ChatAssistant() {
 
       <button
         type="button"
-        className={onChatPage ? 'swa-bubble swa-hide-sm' : 'swa-bubble'}
+        className={`swa-bubble${open ? ' swa-open' : ''}${onChatPage ? ' swa-hide-sm' : ''}`}
         style={{ bottom: bubbleBottom }}
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Close SafeSwap Assistant' : 'Open SafeSwap Assistant'}
