@@ -135,10 +135,20 @@ export default function ChatAssistant() {
       const msg =
         err.response?.data?.error ||
         'Sorry, I could not reach the server. Please check your connection and try again.';
-      setMessages((prev) => [...prev, { role: 'assistant', text: msg, error: true }]);
+      setMessages((prev) => [...prev, { role: 'assistant', text: msg, error: true, retryText: message }]);
     } finally {
       setLoading(false);
     }
+  }
+    // Removes the failed attempt (the error bubble and the question before it) and sends the question again
+  function retry(text) {
+    if (loading) return;
+    setMessages((prev) => {
+      const i = prev.length - 1;
+      if (i >= 1 && prev[i].error && prev[i - 1].role === 'user') return prev.slice(0, i - 1);
+      return prev;
+    });
+    send(text);
   }
 
   function onKeyDown(e) {
@@ -296,6 +306,13 @@ export default function ChatAssistant() {
                 className={`swa-msg ${m.role === 'user' ? 'user' : 'bot'}${m.error ? ' err' : ''}`}
               >
                 {m.text}
+                {m.error && m.retryText && i === messages.length - 1 && !loading && (
+                  <div className="swa-links">
+                    <button type="button" className="swa-chip" onClick={() => retry(m.retryText)}>
+                      ↻ Try again
+                    </button>
+                  </div>
+                )}
                 {m.links && m.links.length > 0 && (
                   <div className="swa-links">
                     {m.links.map((l) => (
