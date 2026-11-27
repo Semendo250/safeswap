@@ -251,6 +251,12 @@ const KNOWLEDGE = [
     keywords: ['renew', 'renew listing', 'expired', 'expire', 'edit listing', 'edit my listing', 'change price', 'delete listing', 'mark unavailable', 'unavailable', 'sold elsewhere', 'relist', 'my listings'],
     answer: `Listings that stay up for a long time can expire, and you can renew a live or expired listing. You can edit the title (3 to 100 characters), description (up to 1000 characters) and price (KES 1 to 250,000). Editing is blocked while a payment is in progress. If you sold the item elsewhere, mark it as sold elsewhere or unavailable, and you can make it available again later. A listing with payment history cannot be deleted, so mark it unavailable instead. A phone that was flagged as blacklisted cannot be renewed or made available again, so contact Support for help.`,
   },
+    {
+    id: 'admins',
+    title: 'Admins and the SafeSwap team',
+    keywords: ['admin', 'admins', 'who is the admin', 'who runs safeswap', 'who manages', 'moderator', 'moderators', 'who approves', 'who reviews'],
+    answer: `SafeSwap is run by a small team of admins. They approve new accounts, review phone listings and reports, and handle complaints and payment problems. For safety, admin names are not shared, and an admin will never ask for your password or M-Pesa PIN. To reach the team, use WhatsApp 0741 891 787, call or SMS 0743 360 423, email safeswap.support@gmail.com, or the complaint form on the Support page.`,
+  },
 ];
 
 function normalize(s) {
