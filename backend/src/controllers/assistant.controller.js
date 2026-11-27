@@ -95,7 +95,7 @@ async function askGemini(message, history, isAdmin) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
 
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   const body = {
@@ -103,18 +103,44 @@ async function askGemini(message, history, isAdmin) {
     contents: buildContents(history, message),
     generationConfig: { temperature: 0.3, maxOutputTokens: isAdmin ? 900 : 500 },
   };
-  // Short support answers do not need "thinking"; this keeps replies fast and cheap
+
+  // Short support answers do not need heavy "thinking". Each model family names this setting differently.
+  const thinking = (process.env.GEMINI_THINKING || 'low').toLowerCase(); // low, medium, high... or "default" to skip
   if (model.includes('2.5-flash')) {
     body.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  } else if (thinking && thinking !== 'default') {
+    body.generationConfig.thinkingConfig = { thinkingLevel: thinking };
   }
 
-  const res = await axios.post(url, body, {
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    timeout: 15000,
-  });
+  const send = (payload) =>
+    axios.post(url, payload, {
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      timeout: 13000,
+    });
+
+  let res;
+  try {
+    res = await send(body);
+  } catch (err) {
+    const status = err.response?.status;
+    if (status === 400 && body.generationConfig.thinkingConfig) {
+      // The model rejected the thinking setting: retry once without it
+      delete body.generationConfig.thinkingConfig;
+      res = await send(body);
+    } else if (err.code === 'ECONNABORTED' || status === 429 || status >= 500) {
+      res = await send(body); // one quick retry for a timeout or a temporary Google error
+    } else {
+      throw err;
+    }
+  }
 
   const parts = res.data?.candidates?.[0]?.content?.parts || [];
-  const text = parts.map((p) => p.text || '').join('').trim();
+  // Skip any "thought" parts so only the real answer is shown
+  const text = parts
+    .filter((p) => !p.thought)
+    .map((p) => p.text || '')
+    .join('')
+    .trim();
   return text || null;
 }
 
