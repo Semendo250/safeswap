@@ -112,7 +112,7 @@ async function askGemini(message, history, isAdmin) {
   const post = (m, payload) =>
     axios.post(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, payload, {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      timeout: 13000,
+      timeout: 9000,
     });
 
   let res = null;
