@@ -12,6 +12,28 @@ const SOURCE_LABEL = {
 function shortDay(iso) {
   return iso.slice(5).replace('-', '/');
 }
+function Skeleton() {
+  return (
+    <div className="as-stack" role="status" aria-label="Loading statistics">
+      <div className="as-grid">
+        {[0, 1, 2, 3].map((n) => (
+          <div key={n} className="as-stat">
+            <span className="as-sk" style={{ width: '45%', height: 22 }} />
+            <span className="as-sk" style={{ width: '70%', height: 10, marginTop: 8 }} />
+          </div>
+        ))}
+      </div>
+      {[0, 1, 2].map((n) => (
+        <div key={n} className="as-card">
+          <span className="as-sk" style={{ width: '40%', height: 14, marginBottom: 14 }} />
+          <span className="as-sk" style={{ width: '100%', height: 10, marginBottom: 10 }} />
+          <span className="as-sk" style={{ width: '85%', height: 10, marginBottom: 10 }} />
+          <span className="as-sk" style={{ width: '60%', height: 10 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function Assistant() {
   const [days, setDays] = useState('7');
@@ -65,6 +87,13 @@ export default function Assistant() {
         .as-q-meta { margin-top: 2px; font-size: 12px; color: var(--color-muted); }
         .as-empty { margin: 0; font-size: 13px; color: var(--color-muted); }
         .as-stack { display: grid; gap: 14px; margin-top: 14px; }
+                .as-sk {
+          display: block; border-radius: 6px;
+          background: linear-gradient(90deg, var(--color-border) 25%, var(--color-surface) 50%, var(--color-border) 75%);
+          background-size: 200% 100%; animation: as-shimmer 1.3s infinite linear;
+        }
+        @keyframes as-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+        @media (prefers-reduced-motion: reduce) { .as-sk { animation: none; } }
       `}</style>
 
       <Tabs
@@ -77,7 +106,7 @@ export default function Assistant() {
       />
 
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && !data && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && !data && <Skeleton />}
 
       {data && (
         <div className="as-stack">

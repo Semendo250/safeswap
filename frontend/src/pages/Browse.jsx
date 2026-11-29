@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import CategoryTabs from '../components/CategoryTabs';
 import ListingCard from '../components/ListingCard';
 import { getListings } from '../api/listings.api';
-
+import { SkGrid } from '../components/Skeleton';
 function useDebounced(value, delay = 400) {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -185,7 +185,7 @@ export default function Browse() {
         )}
       </div>
 
-      {loading && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && <SkGrid count={8} />}
 
       {!loading && error && (
         <div style={{ color: 'var(--color-muted)' }}>
@@ -206,7 +206,7 @@ export default function Browse() {
         </p>
       )}
 
-      <div className="browse-grid">
+      <div className="browse-grid" style={loading ? { display: 'none' } : undefined}>
         {listings.map((listing) => (
           <ListingCard key={listing._id} listing={listing} variant="card" />
         ))}

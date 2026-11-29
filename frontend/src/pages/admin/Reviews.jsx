@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getReviews, deleteReview } from '../../api/admin.api';
+import { SkList } from '../../components/Skeleton';
 import {
   PageShell,
   Pager,
@@ -152,7 +153,7 @@ export default function Reviews() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.reviews.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.reviews.length === 0 && <SkList count={3} photo={0} />}
 
       {!loading && !error && data.reviews.length === 0 && (
         <div className="rev-empty">

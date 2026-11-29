@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getBlocks } from '../../api/admin.api';
 import { PageShell, Chip, Pager, Notice, Tabs, errText, fmtDate } from '../../components/admin/AdminUi';
+import { SkList } from '../../components/Skeleton';
 
 function MetaItem({ label, children }) {
   return (
@@ -106,7 +107,7 @@ export default function Blocks() {
       </div>
 
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.items.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.items.length === 0 && <SkList count={3} photo={0} />}
 
       {!loading && !error && data.items.length === 0 && (
         <div className="blk-empty">

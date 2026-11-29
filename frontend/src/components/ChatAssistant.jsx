@@ -340,6 +340,14 @@ export default function ChatAssistant() {
         .swa-dots i:nth-child(2) { animation-delay: 0.2s; }
         .swa-dots i:nth-child(3) { animation-delay: 0.4s; }
         @keyframes swa-blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+                .swa-msg.swa-skel { width: 76%; display: flex; flex-direction: column; gap: 9px; padding: 14px; }
+        .swa-sk {
+          display: block; height: 10px; border-radius: 6px;
+          background: linear-gradient(90deg, var(--color-border) 25%, var(--color-surface) 50%, var(--color-border) 75%);
+          background-size: 200% 100%; animation: swa-shimmer 1.3s infinite linear;
+        }
+        @keyframes swa-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+        @media (prefers-reduced-motion: reduce) { .swa-sk { animation: none; } }
 
         .swa-chips { display: flex; flex-wrap: wrap; gap: 8px; }
         button.swa-chip {
@@ -470,12 +478,10 @@ export default function ChatAssistant() {
             )}
 
             {loading && (
-              <div className="swa-msg bot" aria-label="Assistant is typing">
-                <span className="swa-dots">
-                  <i />
-                  <i />
-                  <i />
-                </span>
+              <div className="swa-msg bot swa-skel" role="status" aria-label="Assistant is replying">
+                <span className="swa-sk" style={{ width: '94%' }} />
+                <span className="swa-sk" style={{ width: '80%' }} />
+                <span className="swa-sk" style={{ width: '56%' }} />
               </div>
             )}
           </div>

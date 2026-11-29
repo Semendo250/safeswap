@@ -5,6 +5,7 @@ import Avatar from '../components/Avatar';
 import ChatTicks from '../components/ChatTicks';
 import Chat from './Chat';
 import useIsDesktop from '../utils/useIsDesktop';
+import { SkList } from '../components/Skeleton';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -268,7 +269,11 @@ export default function Inbox() {
         </div>
 
         <div className="ib-list">
-          {loading && <p className="ib-note">Loading...</p>}
+          {loading && (
+            <div style={{ padding: '10px 14px' }}>
+              <SkList count={7} card={false} photo={48} />
+            </div>
+          )}
 
           {!loading && error && conversations.length === 0 && (
             <div className="ib-note">

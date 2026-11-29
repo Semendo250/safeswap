@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import BackButton from '../components/BackButton';
 import { getMyDisputes } from '../api/disputes.api';
+import { SkList } from '../components/Skeleton';
 
 const STATUS_LABEL = { open: 'Open', in_progress: 'In progress', resolved: 'Resolved', closed: 'Closed' };
 const STATUS_TONE = { open: 'gold', in_progress: 'teal', resolved: 'success', closed: 'muted' };
@@ -84,7 +85,7 @@ export default function MyComplaints() {
       <p className="mc-sub">Your messages to SafeSwap support, and their replies.</p>
 
       {authLoading || (user && loading) ? (
-        <p style={{ color: 'var(--color-muted)' }}>Loading...</p>
+        <SkList count={3} photo={0} />
       ) : !user ? (
         <div className="mc-empty">
           <p>Log in to see your complaints.</p>

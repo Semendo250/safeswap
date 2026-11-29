@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SkList } from '../../components/Skeleton';
 import {
   getSafeZonesAdmin,
   createSafeZone,
@@ -173,7 +174,7 @@ export default function SafeZones() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning" onClose={() => setError('')}>{error}</Notice>}
-      {loading && zones.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && zones.length === 0 && <SkList count={3} photo={0} />}
 
       {zones.map((z) => (
         <div key={z._id} style={box}>

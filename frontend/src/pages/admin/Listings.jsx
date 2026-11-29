@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getAllListings, approveListing, removeListing } from '../../api/admin.api';
+import { SkList } from '../../components/Skeleton';
 import {
   PageShell,
   Chip,
@@ -369,7 +370,7 @@ export default function Listings() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.listings.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.listings.length === 0 && <SkList count={3} photo={96} />}
       {!loading && !error && data.listings.length === 0 && <p style={{ color: 'var(--color-muted)' }}>No listings match.</p>}
 
       {data.listings.map((l) => (

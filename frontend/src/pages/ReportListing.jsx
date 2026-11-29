@@ -4,6 +4,7 @@ import { AuthContext } from '../context/AuthContext';
 import BackButton from '../components/BackButton';
 import { getListingById } from '../api/listings.api';
 import { createReport } from '../api/reports.api';
+import { SkLines } from '../components/Skeleton';
 
 const REASONS = [
   ['suspected_stolen', 'Looks stolen, or the IMEI does not match'],
@@ -60,7 +61,11 @@ export default function ReportListing() {
       <h2 style={{ margin: '14px 0 4px', textAlign: 'left' }}>Report listing</h2>
       {title && <p style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--color-muted)' }}>{title}</p>}
 
-      {authLoading ? null : !user ? (
+      {authLoading ? (
+        <div style={box}>
+          <SkLines lines={4} />
+        </div>
+      ) : !user ? (
         <div style={box}>
           <p style={{ margin: 0, fontSize: 14 }}>
             <Link to="/login" state={{ from: `/report/${id}` }}>

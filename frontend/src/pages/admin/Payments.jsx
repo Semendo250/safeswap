@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SkList } from '../../components/Skeleton';
 import {
   getPayments,
   updatePaymentStatus,
@@ -424,7 +425,7 @@ export default function Payments() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.payments.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.payments.length === 0 && <SkList count={3} photo={0} />}
       {!loading && !error && data.payments.length === 0 && <p style={{ color: 'var(--color-muted)' }}>No payments match.</p>}
 
       {data.payments.map((p) => (

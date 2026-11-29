@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getOffersLog } from '../../api/admin.api';
 import OfferSettings from '../../components/admin/OfferSettings';
+import { SkList } from '../../components/Skeleton';
 import {
   PageShell,
   Chip,
@@ -212,7 +213,7 @@ export default function Offers() {
       </div>
 
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.offers.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.offers.length === 0 && <SkList count={3} photo={0} />}
 
       {!loading && !error && data.offers.length === 0 && (
         <div className="ofr-empty">

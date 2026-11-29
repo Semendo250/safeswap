@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import BackButton from '../components/BackButton';
 import { getMyDispute, sendDisputeMessage } from '../api/disputes.api';
+import { Sk } from '../components/Skeleton';
 
 const STATUS_LABEL = { open: 'Open', in_progress: 'In progress', resolved: 'Resolved', closed: 'Closed' };
 const STATUS_TONE = { open: 'gold', in_progress: 'teal', resolved: 'success', closed: 'muted' };
@@ -123,7 +124,13 @@ export default function ComplaintThread() {
       <BackButton />
 
       {authLoading || (user && loading) ? (
-        <p style={{ color: 'var(--color-muted)' }}>Loading...</p>
+        <div role="status" aria-label="Loading conversation">
+          <Sk w="30%" h={14} style={{ margin: '14px 0 10px' }} />
+          <Sk w="70%" h={22} style={{ marginBottom: 18 }} />
+          <Sk w="75%" h={60} r={12} style={{ marginBottom: 10 }} />
+          <Sk w="60%" h={60} r={12} style={{ marginBottom: 10, marginLeft: 'auto' }} />
+          <Sk w="70%" h={60} r={12} />
+        </div>
       ) : !user ? (
         <p>
           <Link to="/login" state={{ from: `/my-complaints/${id}` }}>

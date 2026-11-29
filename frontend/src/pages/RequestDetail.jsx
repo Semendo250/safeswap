@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { getRequestById, respondToRequest, setRequestStatus, repostRequest } from '../api/requests.api';
 import { getMyListings } from '../api/listings.api';
+import { Sk, SkLines } from '../components/Skeleton';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -340,7 +341,14 @@ export default function RequestDetail() {
         <span aria-hidden="true">&larr;</span> Back to requests
       </Link>
 
-      {loading && !r && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && !r && (
+        <div className="sk-card" role="status" aria-label="Loading request" style={{ padding: 20 }}>
+          <Sk w="30%" h={20} r={999} style={{ marginBottom: 14 }} />
+          <Sk w="75%" h={24} style={{ marginBottom: 14 }} />
+          <SkLines lines={3} />
+          <Sk h={70} r={12} style={{ marginTop: 18 }} />
+        </div>
+      )}
       {!loading && error && <p className="rqd-warn">{error}</p>}
       {notice && (
         <div className="rqd-toast" role="status">

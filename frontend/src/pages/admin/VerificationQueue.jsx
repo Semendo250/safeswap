@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Avatar from '../../components/Avatar';
+import { SkList } from '../../components/Skeleton';
 import {
   getVerificationQueue,
   approveFallbackVerification,
@@ -164,7 +165,7 @@ export default function VerificationQueue() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
-      {!users && !error && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {!users && !error && <SkList count={3} photo={48} />}
 
       {users && users.length === 0 && (
         <div className="vq-empty">

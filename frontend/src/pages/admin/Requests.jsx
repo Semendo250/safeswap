@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import RefreshButton from '../../components/admin/RefreshButton';
 import { getRequestsAdmin, getTopRequested, removeRequestAdmin, restoreRequestAdmin } from '../../api/admin.api';
 import { getRequestById } from '../../api/requests.api';
+import { Sk, SkList } from '../../components/Skeleton';
 import {
   PageShell,
   Chip,
@@ -341,7 +342,7 @@ export default function AdminRequests() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.requests.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.requests.length === 0 && <SkList count={3} photo={0} />}
 
       {!loading && !error && data.requests.length === 0 && (
         <div className="arq-empty">
@@ -402,7 +403,7 @@ export default function AdminRequests() {
 
             {open && (
               <div className="arq-offers">
-                {open.loading && <span style={{ fontSize: 13, color: 'var(--color-muted)' }}>Loading offers...</span>}
+                {open.loading && <Sk w="70%" h={12} />}
                 {open.error && <span style={{ fontSize: 13, color: 'var(--color-warning)' }}>{open.error}</span>}
                 {!open.loading && !open.error && open.responses.length === 0 && (
                   <span style={{ fontSize: 13, color: 'var(--color-muted)' }}>No offers on this request.</span>

@@ -8,6 +8,7 @@ import ListingCard from '../components/ListingCard';
 import { Stars } from '../components/Stars';
 import { getSellerReviews } from '../api/reviews.api';
 import { getListings } from '../api/listings.api';
+import { Sk, SkGrid } from '../components/Skeleton';
 
 function when(value) {
   return new Date(value).toLocaleDateString([], { dateStyle: 'medium' });
@@ -40,7 +41,12 @@ export default function SellerProfile() {
     return (
       <div className="container">
         <BackButton />
-        <p style={{ color: 'var(--color-muted)' }}>Loading...</p>
+        <div role="status" aria-label="Loading seller" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, paddingBottom: 16 }}>
+          <Sk w={80} h={80} r={999} />
+          <Sk w={160} h={18} />
+          <Sk w={120} h={12} />
+        </div>
+        <SkGrid count={4} />
       </div>
     );
   }

@@ -442,7 +442,7 @@ export default function Users() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.users.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.users.length === 0 && <SkList count={4} photo={48} />}
       {!loading && !error && data.users.length === 0 && <p style={{ color: 'var(--color-muted)' }}>No users match.</p>}
 
       {data.users.map((u) => (

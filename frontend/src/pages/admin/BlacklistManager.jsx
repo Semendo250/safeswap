@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { SkList } from '../../components/Skeleton';
 import {
   getBlacklist,
   addBlacklistImei,
@@ -370,7 +371,7 @@ export default function BlacklistManager() {
         />
       </div>
 
-      {loading && data.entries.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.entries.length === 0 && <SkList count={3} photo={0} />}
 
       {!loading && !error && data.entries.length === 0 && (
         <div className="bl-empty">

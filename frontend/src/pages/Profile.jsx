@@ -11,6 +11,7 @@ import ImageLightbox from '../components/ImageLightbox';
 import ListingManager, { statusText } from '../components/ListingManager';
 import { normalizeKenyanPhone, formatPhone, phoneForInput } from '../utils/phone';
 import FeePreview from '../components/FeePreview';
+import { Sk, SkList } from '../components/Skeleton';
 
 const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 
@@ -105,9 +106,10 @@ useEffect(() => {
     return (
       <div className="container">
         <BackButton />
-        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '60px 0' }}>
-          <div style={{ width: '96px', height: '96px', borderRadius: '50%', background: 'var(--color-surface)' }} />
-          <p style={{ color: 'var(--color-muted)', marginTop: '12px', fontSize: '13px' }}>Loading profile...</p>
+        <div role="status" aria-label="Loading profile" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '30px 0' }}>
+          <Sk w={96} h={96} r={999} />
+          <Sk w={160} h={18} />
+          <Sk w={200} h={12} />
         </div>
       </div>
     );
@@ -239,7 +241,7 @@ useEffect(() => {
         <div style={{ marginTop: '20px' }}>
           <h3 style={{ fontSize: '16px' }}>Sales</h3>
 
-          {loading && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+          {loading && <SkList count={3} card={false} photo={48} />}
 
           {!loading && listings.length === 0 && (
             <div style={{ padding: '16px 0' }}>

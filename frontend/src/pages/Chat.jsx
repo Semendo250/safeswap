@@ -11,7 +11,7 @@ import OfferSheet from '../components/OfferSheet';
 import Avatar from '../components/Avatar';
 import { createOffer, acceptOffer, declineOffer, counterOffer } from '../api/offers.api';
 import { blockUser, unblockUser, getBlockStatus } from '../api/blocks.api';
-
+import { SkList } from '../components/Skeleton';
 // Height of the navbar, so the full-screen (phone) chat starts right below it
 const NAVBAR_HEIGHT = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -564,7 +564,13 @@ export default function Chat({
     }
   }
 
-  if (authLoading) return null;
+  if (authLoading) {
+    return (
+      <div className="sk-page" style={{ paddingTop: 20 }}>
+        <SkList count={4} card={false} photo={40} />
+      </div>
+    );
+  }
   if (!user) return <p style={{ padding: '1rem' }}>Please log in to view this conversation.</p>;
   const isSeller = listingSellerId === user.id;
 

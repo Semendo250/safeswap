@@ -10,6 +10,7 @@ import Browse from './pages/Browse';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import ListingDetail from './pages/ListingDetail';
+import PageSkeleton from './components/Skeleton';
 
 // Loads a page only when it is opened. If a new version was deployed while this tab was open,
 // the old file is gone, so reload once to pick up the new version.
@@ -96,7 +97,7 @@ function StudentOnly({ children }) {
 }
 
 function PageLoading() {
-  return <p style={{ padding: '1rem', color: 'var(--color-muted)' }}>Loading...</p>;
+  return <PageSkeleton />;
 }
 
 function App() {

@@ -4,7 +4,7 @@ import { AuthContext } from '../context/AuthContext';
 import BackButton from '../components/BackButton';
 import ListingCard from '../components/ListingCard';
 import { getFavorites } from '../api/favorites.api';
-
+import { SkGrid } from '../components/Skeleton';
 export default function Saved() {
   const { user, loading: authLoading } = useContext(AuthContext);
   const [items, setItems] = useState([]);
@@ -42,7 +42,7 @@ export default function Saved() {
       </p>
 
       {authLoading || (user && loading) ? (
-        <p style={{ color: 'var(--color-muted)' }}>Loading...</p>
+        <SkGrid count={4} />
       ) : !user ? (
         <p>
           <Link to="/login" state={{ from: '/saved' }}>

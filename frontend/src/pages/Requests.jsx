@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getRequests, getMyRequests, createRequest } from '../api/requests.api';
+import { SkList } from '../components/Skeleton';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUS_LABEL = { open: 'Open', fulfilled: 'Fulfilled', closed: 'Closed', removed: 'Removed' };
@@ -312,7 +313,7 @@ export default function Requests() {
         </div>
       )}
 
-      {loading && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && <SkList count={4} photo={0} />}
       {!loading && error && (
         <div style={{ color: 'var(--color-muted)' }}>
           <p>{error}</p>
@@ -331,7 +332,7 @@ export default function Requests() {
         </div>
       )}
 
-      {!error && list.map((r) => <RequestCard key={r._id} r={r} />)}
+      {!error && !loading && list.map((r) => <RequestCard key={r._id} r={r} />)}
 
       {view === 'open' && data.pages > 1 && (
         <div className="rq-pager">

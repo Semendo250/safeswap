@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import RefreshButton from '../../components/admin/RefreshButton';
+import { SkStats, SkList } from '../../components/Skeleton';
 import {
   getOverview,
   getNeedsAttention,
@@ -174,7 +175,9 @@ export default function Dashboard() {
   if (authLoading) {
     return (
       <PageShell title="Admin dashboard">
-        <Muted>Loading...</Muted>
+        <SkStats count={4} />
+        <div style={{ height: 14 }} />
+        <SkList count={3} photo={0} />
       </PageShell>
     );
   }
@@ -190,7 +193,9 @@ export default function Dashboard() {
   if (!loaded) {
     return (
       <PageShell title="Admin dashboard">
-        <Muted>Loading...</Muted>
+        <SkStats count={4} />
+        <div style={{ height: 14 }} />
+        <SkList count={3} photo={0} />
       </PageShell>
     );
   }
@@ -559,7 +564,7 @@ export default function Dashboard() {
       {trendsError ? (
         <SectionError>{trendsError}</SectionError>
       ) : !trends || trends.days !== days ? (
-        <Muted>Loading charts...</Muted>
+        <SkStats count={3} />
       ) : (
         <div className="dash-grid dash-grid-charts">
           <ChartCard

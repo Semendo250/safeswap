@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getFlaggedListings, approveListing, removeListing } from '../../api/admin.api';
+import { SkList } from '../../components/Skeleton';
 import {
   PageShell,
   Chip,
@@ -203,7 +204,7 @@ export default function FlaggedQueue() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && listings.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && listings.length === 0 && <SkList count={3} photo={96} />}
 
       {!loading && !error && listings.length === 0 && (
         <div className="flg-empty">

@@ -15,6 +15,7 @@ import FavoriteButton from '../components/FavoriteButton';
 import { Stars } from '../components/Stars';
 import FeePreview from '../components/FeePreview';
 import { optimizeImage } from '../utils/image';
+import PageSkeleton from '../components/Skeleton';
 
 const ICON_PATHS = {
   lock: (
@@ -188,7 +189,7 @@ export default function ListingDetail() {
     );
   }
 
-  if (loading || !listing) return <p>Loading...</p>;
+  if (loading || !listing) return <PageSkeleton />;
 
   const isOwnListing = user && listing.seller._id === user.id;
   const agreed = !isOwnListing ? listing.agreedOffer : null;

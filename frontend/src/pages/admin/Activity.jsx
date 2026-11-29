@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getAuditLog, getAdminList } from '../../api/admin.api';
+import { SkList } from '../../components/Skeleton';
 import {
   PageShell,
   Chip,
@@ -280,7 +281,7 @@ export default function Activity() {
       )}
 
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.entries.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.entries.length === 0 && <SkList count={4} photo={0} />}
 
       {!loading && !error && data.entries.length === 0 && (
         <div className="act-empty">

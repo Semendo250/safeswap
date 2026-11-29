@@ -332,7 +332,7 @@ export default function MyPurchases() {
       <p className="mp-sub">Every payment you have made, and what happens next.</p>
 
       {authLoading || (user && loading) ? (
-        <p style={{ color: 'var(--color-muted)' }}>Loading...</p>
+        <SkList count={3} photo={72} />
       ) : !user ? (
         <div className="mp-empty">
           <p>Log in to see your purchases.</p>

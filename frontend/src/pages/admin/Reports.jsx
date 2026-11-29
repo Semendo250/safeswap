@@ -173,7 +173,7 @@ export default function Reports() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.reports.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.reports.length === 0 && <SkList count={3} photo={48} />}
 
       {!loading && !error && data.reports.length === 0 && (
         <div className="rep-empty">

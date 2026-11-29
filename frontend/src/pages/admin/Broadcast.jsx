@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAnnouncements, sendAnnouncement, deleteAnnouncement } from '../../api/admin.api';
 import { PageShell, Notice, Pager, ConfirmDialog, btn, errText, fmtDate } from '../../components/admin/AdminUi';
-
+import { SkList } from '../../components/Skeleton';
 function MetaItem({ label, children, wide = false }) {
   return (
     <div className={wide ? 'bc-meta-item bc-wide' : 'bc-meta-item'}>
@@ -258,7 +258,7 @@ export default function Broadcast() {
         <span className="bc-list-count">{data.total}</span>
       </div>
 
-      {loading && data.announcements.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.announcements.length === 0 && <SkList count={2} photo={0} />}
 
       {!loading && data.announcements.length === 0 && (
         <div className="bc-empty">

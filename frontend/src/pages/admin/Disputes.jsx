@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SkList } from '../../components/Skeleton';
 import {
   getDisputes,
   createDispute,
@@ -733,7 +734,7 @@ export default function Disputes() {
 
       {notice && <Notice onClose={() => setNotice('')}>{notice}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
-      {loading && data.disputes.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Loading...</p>}
+      {loading && data.disputes.length === 0 && <SkList count={3} photo={0} />}
 
       {!loading && !error && data.disputes.length === 0 && (
         <div className="dsp-empty">

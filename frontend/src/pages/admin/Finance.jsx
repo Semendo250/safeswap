@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import RefreshButton from '../../components/admin/RefreshButton';
+import { SkStats, SkList } from '../../components/Skeleton';
 import {
   getFinanceOverview,
   getFinanceSettlements,
@@ -957,7 +958,7 @@ export default function Finance() {
           Automatic sending is turned on but not fully set up. Missing: {b2c.problems.join(', ')}.
         </Notice>
       )}
-      {!o && !overviewError && <Muted>Loading...</Muted>}
+      {!o && !overviewError && <SkStats count={4} />}
 
       {o && (
         <>
@@ -1162,7 +1163,7 @@ export default function Finance() {
       </div>
 
       {listError && <Notice tone="warning">{listError}</Notice>}
-      {listLoading && items.length === 0 && <Muted>Loading...</Muted>}
+      {listLoading && items.length === 0 && <SkList count={3} photo={0} />}
       {!listLoading && !listError && items.length === 0 && (
         <Muted>{debounced && tab !== 'held' ? 'Nothing matches your search.' : emptyText}</Muted>
       )}
@@ -1201,7 +1202,7 @@ export default function Finance() {
       {trendsError ? (
         <Notice tone="warning">{trendsError}</Notice>
       ) : !trends || trends.days !== days ? (
-        <Muted>Loading charts...</Muted>
+        <SkStats count={4} />
       ) : (
         <div className="fin-grid fin-grid-charts">
           <ChartCard

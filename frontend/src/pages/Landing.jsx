@@ -1,6 +1,7 @@
 import { useContext } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { Sk, SkLines } from '../components/Skeleton';
 
 const STEPS = [
   {
@@ -100,7 +101,19 @@ function PhoneArt() {
 
 export default function Landing() {
   const { user, loading } = useContext(AuthContext);
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="sk-page" role="status" aria-label="Loading page" style={{ paddingTop: 40 }}>
+        <Sk w="85%" h={40} style={{ marginBottom: 12 }} />
+        <Sk w="60%" h={40} style={{ marginBottom: 20 }} />
+        <SkLines lines={3} />
+        <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
+          <Sk w={150} h={46} r={10} />
+          <Sk w={150} h={46} r={10} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="lp">
