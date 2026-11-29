@@ -248,3 +248,6 @@ export function restoreRequestAdmin(id, reason) {
 export function getAssistantStats(days = 7) {
   return api.get('/admin/assistant-stats', { params: { days } });
 }
+export function setUserRegNo(id, studentRegNo) {
+  return api.patch(`/admin/users/${id}/reg-no`, { studentRegNo });
+}

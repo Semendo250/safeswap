@@ -1,10 +1,10 @@
 import { useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import Avatar from '../../components/Avatar';
-import { getUsers, getUserById, setUserBan, verifyUserEmail, deleteUser } from '../../api/admin.api';
 import ExportButton from '../../components/admin/ExportButton';
 import MessageUserModal from '../../components/admin/MessageUserModal';
 import { SkList } from '../../components/Skeleton';
+import { getUsers, getUserById, setUserBan, verifyUserEmail, deleteUser } from '../../api/admin.api';
 import {
   PageShell,
   Chip,
@@ -141,7 +141,7 @@ function UserCard({ u, me, isOpen, detail, onToggle, onMessage, onBan, onUnban, 
         <span>
           <strong>{u.listingCount}</strong> listing{u.listingCount === 1 ? '' : 's'}
         </span>
-                <span>
+        <span>
           Trust{' '}
           <strong style={u.role === 'admin' ? { color: 'var(--color-success)' } : undefined}>
             {u.role === 'admin' ? 99 : u.trustScore}

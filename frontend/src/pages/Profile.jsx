@@ -24,6 +24,7 @@ export default function Profile() {
 
   const [phoneInput, setPhoneInput] = useState('');
   const [locationInput, setLocationInput] = useState('');
+  const [regInput, setRegInput] = useState('');
   const [newPicture, setNewPicture] = useState(null);
   const [newPreview, setNewPreview] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -40,7 +41,8 @@ export default function Profile() {
   useEffect(() => {
     setPhoneInput(phoneForInput(user?.phone));
     setLocationInput(user?.location || '');
-  }, [user?.phone, user?.location]);
+    setRegInput(user?.studentRegNo || '');
+  }, [user?.phone, user?.location, user?.studentRegNo]);
 
   useEffect(() => {
     return () => {
@@ -86,6 +88,7 @@ useEffect(() => {
     const data = new FormData();
     data.append('phone', phoneTrim);
     data.append('location', locationInput.trim());
+    data.append('studentRegNo', regInput.trim());
     if (newPicture) data.append('profilePicture', newPicture);
 
     try {
@@ -218,6 +221,9 @@ useEffect(() => {
         {user?.phone && (
           <span style={{ color: 'var(--color-muted)', fontSize: '13px' }}>📞 {formatPhone(user.phone)}</span>
         )}
+                {user?.studentRegNo && (
+          <span style={{ color: 'var(--color-muted)', fontSize: '13px' }}>🎓 {user.studentRegNo}</span>
+        )}
         <div style={{ display: 'flex', gap: '6px', marginTop: '6px', justifyContent: 'center' }}>
           <TrustBadge score={user?.trustScore} />
           <VerificationBadge verificationPath={user?.verificationPath} />
@@ -315,6 +321,20 @@ useEffect(() => {
             />
             <p style={{ margin: '6px 0 0', fontSize: '12px', color: 'var(--color-muted)' }}>
               Logged-in buyers can see your phone number and location on your listings.
+            </p>
+          </div>
+                    <div>
+            <label style={labelStyle} htmlFor="edit-reg">Registration number (optional)</label>
+            <input
+              id="edit-reg"
+              placeholder="e.g. SC211/0000/2020"
+              maxLength={40}
+              value={regInput}
+              onChange={(e) => { setRegInput(e.target.value); setSaved(false); }}
+              style={{ width: '100%', boxSizing: 'border-box' }}
+            />
+            <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--color-muted)' }}>
+              Only admins can see this. Leave it empty to remove it.
             </p>
           </div>
 

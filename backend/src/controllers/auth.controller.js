@@ -64,6 +64,7 @@ function publicUser(user) {
     verificationPath: user.verificationPath,
     emailVerified: user.emailVerified,
     phone: user.phone || '',
+    studentRegNo: cleanRegNo(user.studentRegNo) || '',
     location: user.location || '',
     profilePicture: user.profilePicture || '',
   };
@@ -348,6 +349,16 @@ async function updateProfile(req, res) {
         return res.status(400).json({ error: 'Location must be 100 characters or fewer' });
       }
       updates.location = trimmed;
+    }
+        if (req.body.studentRegNo !== undefined) {
+      const rawReg = String(req.body.studentRegNo).trim();
+      if (rawReg.length > 40) {
+        await discardUpload(req.file);
+        return res.status(400).json({ error: 'Registration number must be 40 characters or fewer' });
+      }
+      const cleaned = cleanRegNo(rawReg);
+      if (cleaned) updates.studentRegNo = cleaned;
+      else updates.$unset = { studentRegNo: 1 }; // empty means remove it
     }
 
     const oldPicture = req.user.profilePicture;

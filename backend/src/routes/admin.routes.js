@@ -14,12 +14,10 @@ const offersAdmin = require('../controllers/adminOffers.controller');
 const modAdmin = require('../controllers/adminModeration.controller');
 const communityAdmin = require('../controllers/adminCommunity.controller');
 const finance = require('../controllers/adminFinance.controller');
-const assistantAdmin = require('../controllers/adminAssistant.controller');
 const transfers = require('../controllers/adminTransfers.controller');
 const requestsAdmin = require('../controllers/adminRequests.controller');
 const receipts = require('../controllers/adminReceipts.controller');
 router.use(authMiddleware, adminMiddleware); // every admin route requires admin role
-
 
 router.get('/overview', ctrl.getOverview);
 router.get('/needs-attention', stats.getNeedsAttention);
@@ -108,5 +106,4 @@ router.patch('/requests/:id/restore', requestsAdmin.restoreRequest);
 
 router.post('/finance/settlements/:id/send', transfers.sendNow);
 router.post('/finance/settlements/:id/reset-transfer', transfers.resetTransfer);
-router.get('/assistant-stats', assistantAdmin.getAssistantStats);
 module.exports = router;
