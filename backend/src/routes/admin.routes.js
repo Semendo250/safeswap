@@ -17,12 +17,14 @@ const finance = require('../controllers/adminFinance.controller');
 const transfers = require('../controllers/adminTransfers.controller');
 const requestsAdmin = require('../controllers/adminRequests.controller');
 const receipts = require('../controllers/adminReceipts.controller');
+const assistantAdmin = require('../controllers/adminAssistant.controller');
 router.use(authMiddleware, adminMiddleware); // every admin route requires admin role
 
 router.get('/overview', ctrl.getOverview);
 router.get('/needs-attention', stats.getNeedsAttention);
 router.get('/money-overview', stats.getMoneyOverview);
 router.get('/trends', stats.getTrends);
+router.get('/assistant-stats', assistantAdmin.getAssistantStats);
 
 router.get('/users', ctrl.getUsers);
 router.get('/users/:id', ctrl.getUserById);
