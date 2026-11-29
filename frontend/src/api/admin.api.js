@@ -244,10 +244,3 @@ export function removeRequestAdmin(id, reason) {
 export function restoreRequestAdmin(id, reason) {
   return api.patch(`/admin/requests/${id}/restore`, { reason });
 }
-// ----- assistant statistics -----
-export function getAssistantStats(days = 7) {
-  return api.get('/admin/assistant-stats', { params: { days } });
-}
-export function setUserRegNo(id, studentRegNo) {
-  return api.patch(`/admin/users/${id}/reg-no`, { studentRegNo });
-}
