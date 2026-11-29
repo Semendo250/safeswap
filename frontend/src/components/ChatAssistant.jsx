@@ -51,6 +51,52 @@ function loadSaved(isAdmin) {
 function isPhoneScreen() {
   return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
 }
+function CopyBtn({ text }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      // older browsers or blocked clipboard: use a hidden text box instead
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (e2) {
+        // ignore
+      }
+      document.body.removeChild(ta);
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <button type="button" className="swa-copy" onClick={copy} aria-label="Copy response">
+      {copied ? (
+        <>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m5 12 5 5 9-10" />
+          </svg>
+          Copied
+        </>
+      ) : (
+        <>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="11" height="11" rx="2" />
+            <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+          </svg>
+          Copy
+        </>
+      )}
+    </button>
+  );
+}
 
 export default function ChatAssistant() {
   const { pathname } = useLocation();
@@ -70,7 +116,7 @@ export default function ChatAssistant() {
   // On the chat page the send box sits at the bottom, so lift the bubble above it
   const onChatPage = pathname.startsWith('/chat');
   const bubbleBottom = onChatPage || pathname.startsWith('/messages') ? 88 : 16;
-  const panelBottom = bubbleBottom + 72;
+  
 
   // Close the panel when moving to another page
   useEffect(() => {
@@ -131,9 +177,8 @@ export default function ChatAssistant() {
     if (!vv || !el) return undefined;
 
     function update() {
-      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      el.style.setProperty('--swa-kb', `${kb}px`);
       el.style.setProperty('--swa-vh', `${vv.height}px`);
+      el.style.setProperty('--swa-top', `${vv.offsetTop}px`);
       if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
     }
     update();
@@ -217,14 +262,25 @@ export default function ChatAssistant() {
 
         /* ---------- panel: floating card on desktop ---------- */
         .swa-panel {
-          position: fixed; right: 16px; bottom: var(--swa-bottom, 88px);
-          width: 390px; max-width: calc(100vw - 32px);
-          height: 540px; max-height: calc(100dvh - 170px);
+          position: fixed; right: 16px; top: 68px;
+          width: 400px; max-width: calc(100vw - 32px);
+          height: 560px; max-height: calc(100dvh - 84px);
           display: flex; flex-direction: column; box-sizing: border-box;
           background: var(--color-card); border: 1px solid var(--color-border);
           border-radius: 18px; box-shadow: 0 16px 48px rgba(0,0,0,0.35);
           overflow: hidden; z-index: 901;
+          animation: swa-drop 0.22s ease-out;
         }
+        @keyframes swa-drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+        .swa-copyrow { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--color-border); }
+        button.swa-copy {
+          display: inline-flex; align-items: center; gap: 5px; min-width: 0; width: auto; height: auto;
+          margin: 0; padding: 4px 10px; align-self: auto; border: 1px solid var(--color-border);
+          border-radius: 999px; background: var(--color-surface); color: var(--color-muted);
+          font-size: 12px; font-weight: 600; cursor: pointer;
+        }
+        button.swa-copy:hover { border-color: var(--color-teal); color: var(--color-teal); background: var(--color-surface); }
 
         .swa-head {
           display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px;
@@ -329,12 +385,10 @@ export default function ChatAssistant() {
           }
           .swa-panel {
             left: 0; right: 0; width: 100%; max-width: 100%;
-            bottom: var(--swa-kb, 0px);
-            height: min(calc(var(--swa-vh, 100dvh) * 0.9), 720px); max-height: none;
-            border-radius: 20px 20px 0 0; border-left: none; border-right: none; border-bottom: none;
-            box-shadow: 0 -8px 40px rgba(0,0,0,0.45);
-            padding-bottom: env(safe-area-inset-bottom, 0px);
-            background: var(--color-card);
+            top: calc(60px + var(--swa-top, 0px)); bottom: auto;
+            height: min(calc(var(--swa-vh, 100dvh) - 72px), 720px); max-height: none;
+            border-radius: 0 0 20px 20px; border-left: none; border-right: none; border-top: none;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.45);
           }
           /* the header already has a close button, so hide the bubble while the chat is open */
           button.swa-bubble.swa-open { display: none; }
@@ -350,7 +404,7 @@ export default function ChatAssistant() {
           className="swa-panel"
           role="dialog"
           aria-label="SafeSwap Assistant"
-          style={{ '--swa-bottom': `${panelBottom}px` }}
+          
         >
           <div className="swa-head">
             <span className="swa-logo">
@@ -381,6 +435,11 @@ export default function ChatAssistant() {
                 className={`swa-msg ${m.role === 'user' ? 'user' : 'bot'}${m.error ? ' err' : ''}`}
               >
                 {m.text}
+                {isAdmin && m.role === 'assistant' && !m.error && (
+                  <div className="swa-copyrow">
+                    <CopyBtn text={m.text} />
+                  </div>
+                )}
                 {m.error && m.retryText && i === messages.length - 1 && !loading && (
                   <div className="swa-links">
                     <button type="button" className="swa-chip" onClick={() => retry(m.retryText)}>
