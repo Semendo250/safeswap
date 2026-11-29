@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useContext, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { onForegroundMessage, getNotificationPermission, needsHomeScreenInstall } from '../firebase';
+import { Sk } from './Skeleton';
 import {
   getNotifications,
   getUnreadCount,
@@ -290,9 +291,26 @@ export default function NotificationBell() {
           {pushBanner}
 
           {loading && (
-            <p style={{ padding: '20px', textAlign: 'center', fontSize: 13, color: 'var(--color-muted)' }}>
-              Loading...
-            </p>
+            <div role="status" aria-label="Loading notifications">
+              {[0, 1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  style={{
+                    display: 'flex',
+                    gap: 10,
+                    padding: '12px 14px',
+                    borderBottom: '1px solid var(--color-border)',
+                  }}
+                >
+                  <Sk w={22} h={22} r={999} style={{ flexShrink: 0 }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Sk w="70%" h={12} style={{ marginBottom: 8 }} />
+                    <Sk w="95%" h={10} style={{ marginBottom: 6 }} />
+                    <Sk w="30%" h={9} />
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
 
           {!loading && notifications.length === 0 && (

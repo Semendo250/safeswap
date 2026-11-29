@@ -3,10 +3,12 @@ import ImageLightbox from './ImageLightbox';
 
 export default function Avatar({ src, name, size = 40, style, soft = false, zoomable = false }) {
   const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
 
   useEffect(() => {
     setBroken(false);
+    setLoaded(false);
   }, [src]);
 
   const showImage = src && !broken;
@@ -36,7 +38,9 @@ export default function Avatar({ src, name, size = 40, style, soft = false, zoom
           src={src}
           alt=""
           draggable={false}
+          onLoad={() => setLoaded(true)}
           onError={() => setBroken(true)}
+          className={loaded ? undefined : 'sk'}
           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
         />
       ) : initial ? (

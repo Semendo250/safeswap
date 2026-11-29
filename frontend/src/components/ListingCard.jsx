@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import FavoriteButton from './FavoriteButton';
@@ -17,6 +17,7 @@ function statusLabel(l) {
 // variant "card" is the big photo card used on Browse.
 export default function ListingCard({ listing, onFavoriteChange, variant = 'row' }) {
   const { user } = useContext(AuthContext);
+    const [imgLoaded, setImgLoaded] = useState(false);
   const own = user && listing.seller && String(listing.seller._id) === String(user.id);
   const showHeart = user?.role !== 'admin' && !own;
   const unavailable = statusLabel(listing);
@@ -39,12 +40,16 @@ export default function ListingCard({ listing, onFavoriteChange, variant = 'row'
         className={unavailable ? 'lc-card lc-unavail' : 'lc-card'}
         style={{ color: 'inherit' }}
       >
-        <div className="lc-photo">
+        <div className={imgLoaded ? 'lc-photo' : 'lc-photo sk'}>
           <img
             src={optimizeImage(listing.photos?.[0], 500)}
             alt={listing.title}
             loading="lazy"
             decoding="async"
+            onLoad={() => setImgLoaded(true)}
+            ref={(el) => {
+              if (el && el.complete && el.naturalWidth > 0) setImgLoaded(true);
+            }}
           />
           {heart && <div className="lc-heart">{heart}</div>}
           {unavailable && <span className="badge lc-status">{unavailable}</span>}

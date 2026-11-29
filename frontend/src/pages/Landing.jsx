@@ -223,31 +223,6 @@ export default function Landing() {
           </div>
         </div>
       </section>
-
-      {/* Final call to action */}
-      <section className="lp-cta" aria-labelledby="lp-cta-title">
-        <div className="lp-wrap">
-          <h2 id="lp-cta-title" className="lp-h2">Ready to swap safely?</h2>
-          <p>
-            {user
-              ? 'Browse what is for sale, or list something of your own.'
-              : 'Create an account with your university email, or look around first.'}
-          </p>
-          <div className="lp-actions">
-            {user ? (
-              <>
-                <Link to="/browse" className="lp-btn lp-btn-light">Browse listings</Link>
-                <Link to="/create-listing" className="lp-btn lp-btn-ghost-light">Create a listing</Link>
-              </>
-            ) : (
-              <>
-                <Link to="/signup" className="lp-btn lp-btn-light">Create account</Link>
-                <Link to="/browse" className="lp-btn lp-btn-ghost-light">Browse listings</Link>
-              </>
-            )}
-          </div>
-        </div>
-      </section>
     </div>
   );
 }
@@ -282,10 +257,6 @@ const CSS = `
 .lp-btn-primary:hover { background: color-mix(in srgb, var(--lp-primary) 86%, #000); }
 .lp-btn-outline { background: var(--color-card); color: var(--lp-primary); border: 1.5px solid var(--lp-primary); }
 .lp-btn-outline:hover { background: var(--lp-tint); }
-/* Main button in the dark band is gold (class name kept so the page code doesn't change) */
-.lp-btn-light { background: var(--lp-gold); color: var(--lp-dark); border: 1.5px solid var(--lp-gold); }
-.lp-btn-light:hover { background: color-mix(in srgb, var(--lp-gold) 88%, #fff); }
-.lp-btn-ghost-light { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,0.7); }
 .lp-textlink {
   background: none; border: none; box-shadow: none; border-radius: 6px;
   min-width: 0; min-height: 0; width: auto; padding: 8px 4px;
@@ -358,7 +329,7 @@ const CSS = `
 .lp-feature p { margin-top: 4px; font-size: 14px; line-height: 1.55; color: var(--color-muted); }
 
 /* Safe zones */
-.lp-zones-wrap { padding-bottom: 48px; }
+.lp-zones-wrap { padding-bottom: 56px; }
 .lp-zones {
   background: var(--lp-tint);
   border: 1px solid color-mix(in srgb, var(--lp-light) 45%, var(--color-bg));
@@ -368,18 +339,6 @@ const CSS = `
   display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px;
   background: var(--color-card); border: 1px solid var(--color-border); font-size: 14px; font-weight: 600;
 }
-
-/* Final call to action */
-.lp-cta { background: var(--lp-primary); color: #fff; text-align: center; padding: 52px 0; }
-.lp-cta .lp-h2 { color: #fff; }
-.lp-cta p { margin: 10px auto 0; max-width: 480px; line-height: 1.6; color: rgba(255,255,255,0.88); }
-.lp-cta .lp-actions { justify-content: center; }
-
-/* Footer */
-.lp-footer { border-top: 1px solid var(--color-border); padding: 22px 0 28px; font-size: 13px; color: var(--color-muted); }
-.lp-footer-inner { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; align-items: center; }
-.lp-footer nav { display: flex; gap: 18px; }
-.lp-footer a { color: var(--color-muted); text-decoration: none; }
 
 @media (max-width: 480px) {
   .lp-actions .lp-btn { flex: 1 1 100%; }
@@ -395,6 +354,5 @@ const CSS = `
   .lp-features { grid-template-columns: 1fr 1fr; }
   .lp-zones-wrap { padding-bottom: 72px; }
   .lp-zones { grid-template-columns: 1fr 1fr; align-items: center; padding: 40px; gap: 32px; }
-  .lp-cta { padding: 72px 0; }
 }
 `;

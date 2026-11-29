@@ -158,14 +158,17 @@ export default function ChatAssistant() {
     }
     document.addEventListener('keydown', onKey);
 
-    const phone = isPhoneScreen();
     const prevOverflow = document.body.style.overflow;
-    if (phone) document.body.style.overflow = 'hidden';
-    else if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+    document.body.style.overflow = 'hidden';
+    document.body.classList.add('swa-open');
+    if (!isPhoneScreen() && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+      inputRef.current?.focus();
+    }
 
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
+      document.body.classList.remove('swa-open');
     };
   }, [open]);
 
@@ -258,7 +261,15 @@ export default function ChatAssistant() {
         button.swa-bubble:hover { background: var(--color-primary-dark); color: #fff; }
 
         /* ---------- dimmed backdrop (phones only) ---------- */
-        .swa-backdrop { display: none; }
+        .swa-backdrop {
+          position: fixed; inset: 0; z-index: 899;
+          background: rgba(0, 0, 0, 0.35);
+          -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+          animation: swa-fade 0.2s ease-out;
+        }
+        @keyframes swa-fade { from { opacity: 0; } to { opacity: 1; } }
+        /* the install popup would sit above the blur, so hide it while the chat is open */
+        body.swa-open .swi-card { display: none; }
 
         /* ---------- panel: floating card on desktop ---------- */
         .swa-panel {
@@ -388,8 +399,8 @@ export default function ChatAssistant() {
         /* ---------- phones: bottom sheet ---------- */
         @media (max-width: 767px) {
           .swa-backdrop {
-            display: block; position: fixed; inset: 0; z-index: 899;
-            background: rgba(0, 0, 0, 0.55);
+            background: rgba(0, 0, 0, 0.5);
+            -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
           }
           .swa-panel {
             left: 0; right: 0; width: 100%; max-width: 100%;
