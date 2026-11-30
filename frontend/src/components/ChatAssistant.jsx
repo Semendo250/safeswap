@@ -504,7 +504,7 @@ export default function ChatAssistant() {
             <input
               ref={inputRef}
               className="swa-input"
-              type="text"
+              type="search"
               name="swa-message"
               autoComplete="off"
               autoCorrect="off"
