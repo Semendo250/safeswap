@@ -505,6 +505,14 @@ export default function ChatAssistant() {
               ref={inputRef}
               className="swa-input"
               type="text"
+              name="swa-message"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="sentences"
+              spellCheck="true"
+              enterKeyHint="send"
+              data-lpignore="true"
+              data-form-type="other"
               value={input}
               maxLength={MAX_LEN}
               placeholder={isAdmin ? 'Ask, paste an ID, or request a draft...' : 'Ask about SafeSwap...'}
