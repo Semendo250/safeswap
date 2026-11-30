@@ -509,7 +509,7 @@ export default function ChatAssistant() {
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="sentences"
-              spellCheck="true"
+              spellCheck="false"
               enterKeyHint="send"
               data-lpignore="true"
               data-form-type="other"
