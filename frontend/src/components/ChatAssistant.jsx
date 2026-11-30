@@ -262,7 +262,7 @@ export default function ChatAssistant() {
 
         /* ---------- dimmed backdrop (phones only) ---------- */
         .swa-backdrop {
-          position: fixed; inset: 0; z-index: 899;
+          position: fixed; inset: 0; z-index: 1999;
           background: rgba(0, 0, 0, 0.35);
           -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
           animation: swa-fade 0.2s ease-out;
@@ -279,7 +279,7 @@ export default function ChatAssistant() {
           display: flex; flex-direction: column; box-sizing: border-box;
           background: var(--color-card); border: 1px solid var(--color-border);
           border-radius: 18px; box-shadow: 0 16px 48px rgba(0,0,0,0.35);
-          overflow: hidden; z-index: 901;
+          overflow: hidden; z-index: 2000;
           animation: swa-drop 0.22s ease-out;
         }
         @keyframes swa-drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -404,11 +404,14 @@ export default function ChatAssistant() {
           }
           .swa-panel {
             left: 0; right: 0; width: 100%; max-width: 100%;
-            top: calc(60px + var(--swa-top, 0px)); bottom: auto;
-            height: min(calc(var(--swa-vh, 100dvh) - 72px), 720px); max-height: none;
-            border-radius: 0 0 20px 20px; border-left: none; border-right: none; border-top: none;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.45);
+            top: var(--swa-top, 0px); bottom: auto;
+            height: var(--swa-vh, 100dvh); max-height: none;
+            border-radius: 0; border: none;
+            box-shadow: none;
+            animation: swa-drop 0.22s ease-out;
           }
+          .swa-head { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+          .swa-foot { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
           /* the header already has a close button, so hide the bubble while the chat is open */
           button.swa-bubble.swa-open { display: none; }
           button.swa-bubble.swa-hide-sm { display: none; }
