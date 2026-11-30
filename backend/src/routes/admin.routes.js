@@ -28,6 +28,7 @@ router.get('/assistant-stats', assistantAdmin.getAssistantStats);
 
 router.get('/users', ctrl.getUsers);
 router.get('/users/:id', ctrl.getUserById);
+router.post('/users/verify-all', ctrl.verifyAllWaiting);
 router.patch('/users/:id/ban', ctrl.setUserBan);
 router.patch('/users/:id/verify', ctrl.verifyUserEmail);
 router.delete('/users/:id', ctrl.deleteUser);

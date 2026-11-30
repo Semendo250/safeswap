@@ -26,6 +26,16 @@ const USER_LIST_FIELDS =
 // ---------- helpers ----------
 
 const isId = (v) => typeof v === 'string' && /^[a-f\d]{24}$/i.test(v);
+// Accounts waiting for approval that can be approved in bulk.
+// Accounts that still need an ID photo check are left for the Verification queue.
+const WAITING_FILTER = {
+  emailVerified: false,
+  isBanned: { $ne: true },
+  fallbackRejected: { $ne: true },
+  role: { $ne: 'admin' },
+  $nor: [{ verificationPath: 'fallback', fallbackApproved: { $ne: true } }],
+};
+const MAX_BULK_APPROVE = 500;
 
 function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -149,9 +159,10 @@ async function getUsers(req, res) {
       if (normalized) query.$or.push({ phone: normalized });
     }
 
-    const [users, total] = await Promise.all([
+    const [users, total, waiting] = await Promise.all([
       User.find(query).select(USER_LIST_FIELDS).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
       User.countDocuments(query),
+      User.countDocuments(WAITING_FILTER),
     ]);
 
     const ids = users.map((u) => u._id);
@@ -177,6 +188,7 @@ async function getUsers(req, res) {
         blockedCount: blockMap.get(u._id.toString()) || 0,
       })),
       total,
+      waiting,
       page,
       pages: Math.max(Math.ceil(total / limit), 1),
     });
@@ -300,6 +312,51 @@ async function verifyUserEmail(req, res) {
     });
 
     res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+// POST /api/admin/users/verify-all - approves every waiting account (except ones needing an ID photo check)
+async function verifyAllWaiting(req, res) {
+  try {
+    const users = await User.find(WAITING_FILTER).select('_id').limit(MAX_BULK_APPROVE).lean();
+    const skipped = await User.countDocuments({
+      emailVerified: false,
+      isBanned: { $ne: true },
+      fallbackRejected: { $ne: true },
+      role: { $ne: 'admin' },
+      verificationPath: 'fallback',
+      fallbackApproved: { $ne: true },
+    });
+    if (!users.length) return res.json({ ok: true, approved: 0, skipped });
+
+    const ids = users.map((u) => u._id);
+    const result = await User.updateMany({ _id: { $in: ids }, ...WAITING_FILTER }, { emailVerified: true });
+    const approved = result.modifiedCount || 0;
+
+    await logAction(req, 'user.verify_all', {
+      targetType: 'user',
+      summary: `Approved ${approved} waiting account${approved === 1 ? '' : 's'} at once`,
+      meta: { approved, skippedNeedingIdCheck: skipped },
+    });
+
+    // Tell each user they can log in, a few at a time
+    for (let i = 0; i < ids.length; i += 20) {
+      await Promise.all(
+        ids.slice(i, i + 20).map((userId) =>
+          notify({
+            userId,
+            actorId: req.user._id,
+            type: 'verification_approved',
+            title: "You're verified",
+            body: 'Your account is approved — you can now log in.',
+            link: '/profile',
+          }).catch(() => {})
+        )
+      );
+    }
+
+    res.json({ ok: true, approved, skipped });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -880,6 +937,7 @@ module.exports = {
   getUserById,
   setUserBan,
   verifyUserEmail,
+  verifyAllWaiting,
   deleteUser,
   getFlaggedListings,
   getAllListings,

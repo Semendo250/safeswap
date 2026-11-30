@@ -4,7 +4,7 @@ import Avatar from '../../components/Avatar';
 import ExportButton from '../../components/admin/ExportButton';
 import MessageUserModal from '../../components/admin/MessageUserModal';
 import { SkList } from '../../components/Skeleton';
-import { getUsers, getUserById, setUserBan, verifyUserEmail, deleteUser } from '../../api/admin.api';
+import { getUsers, getUserById, setUserBan, verifyUserEmail, verifyAllWaitingUsers, deleteUser } from '../../api/admin.api';
 import {
   PageShell,
   Chip,
@@ -333,7 +333,26 @@ export default function Users() {
       },
     });
   }
-
+  function askVerifyAll() {
+    setDialog({
+      title: `Approve all ${data.waiting} waiting account${data.waiting === 1 ? '' : 's'}?`,
+      message:
+        'Everyone waiting is approved and can log in. Accounts that still need an ID photo check are skipped: use the Verification queue for those. Banned and rejected accounts are skipped too.',
+      confirmLabel: 'Approve all',
+      onConfirm: async () => {
+        const res = await verifyAllWaitingUsers();
+        setDialog(null);
+        const approved = res.data.approved || 0;
+        const skipped = res.data.skipped || 0;
+        setNotice(
+          `${approved} account${approved === 1 ? '' : 's'} approved.${
+            skipped ? ` ${skipped} skipped because they need an ID photo check.` : ''
+          }`
+        );
+        reload();
+      },
+    });
+  }
   function askDelete(u) {
     setDialog({
       title: `Delete ${u.fullName} permanently?`,
@@ -430,6 +449,11 @@ export default function Users() {
             }}
           />
         </div>
+                {(data.waiting || 0) > 0 && (
+          <button type="button" onClick={askVerifyAll} style={btn('outline')}>
+            Approve all waiting ({data.waiting})
+          </button>
+        )}
         <div className="usr-export">
           <ExportButton
             kind="users"

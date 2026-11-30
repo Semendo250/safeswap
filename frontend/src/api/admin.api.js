@@ -32,7 +32,9 @@ export function setUserBan(id, banned, reason) {
 export function verifyUserEmail(id) {
   return api.patch(`/admin/users/${id}/verify`);
 }
-
+export function verifyAllWaitingUsers() {
+  return api.post('/admin/users/verify-all');
+}
 export function deleteUser(id, reason) {
   return api.delete(`/admin/users/${id}`, { data: { reason } });
 }
