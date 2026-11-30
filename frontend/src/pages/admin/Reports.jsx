@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getReports, resolveReport } from '../../api/admin.api';
+import { SkList } from '../../components/Skeleton';
 import {
   PageShell,
   Chip,
