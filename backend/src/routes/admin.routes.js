@@ -17,6 +17,7 @@ const finance = require('../controllers/adminFinance.controller');
 const transfers = require('../controllers/adminTransfers.controller');
 const requestsAdmin = require('../controllers/adminRequests.controller');
 const receipts = require('../controllers/adminReceipts.controller');
+const verifyAdmin = require('../controllers/adminVerification.controller');
 const assistantAdmin = require('../controllers/adminAssistant.controller');
 router.use(authMiddleware, adminMiddleware); // every admin route requires admin role
 
@@ -42,6 +43,7 @@ router.post('/risk-signals', fraud.getRiskSignals);
 router.get('/verification-queue', ctrl.getVerificationQueue);
 router.patch('/verification/:userId/approve', ctrl.approveFallbackVerification);
 router.patch('/verification/:userId/reject', ctrl.rejectFallbackVerification);
+router.post('/verification/approve-all', verifyAdmin.approveAllFallback);
 
 router.get('/blacklist', fraud.getBlacklist);
 router.post('/blacklist', fraud.addBlacklistImei);

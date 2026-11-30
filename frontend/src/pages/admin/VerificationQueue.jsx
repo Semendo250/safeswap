@@ -4,6 +4,7 @@ import { SkList } from '../../components/Skeleton';
 import {
   getVerificationQueue,
   approveFallbackVerification,
+  approveAllFallbackVerifications,
   rejectFallbackVerification,
 } from '../../api/admin.api';
 import {
@@ -102,12 +103,31 @@ export default function VerificationQueue() {
     });
   }
 
+  function askApproveAll() {
+    const list = users || [];
+    const ids = list.map((u) => u._id);
+    setDialog({
+      title: `Approve all ${ids.length} accounts?`,
+      message:
+        'Everyone listed below is approved and can log in straight away. Their ID photos are NOT checked by this button. Only use it if you have already looked through the queue and trust this batch. Anyone you want to turn down should be rejected first.',
+      confirmLabel: `Approve all ${ids.length}`,
+      onConfirm: async () => {
+        const res = await approveAllFallbackVerifications(ids);
+        setDialog(null);
+        const n = res.data.approved || 0;
+        setNotice(`${n} account${n === 1 ? '' : 's'} approved.`);
+        load();
+      },
+    });
+  }
+
   return (
     <PageShell
       title="Verification queue"
       subtitle={users ? `${users.length} waiting for a decision` : undefined}
     >
       <style>{`
+        .vq-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
         .vq-card {
           border: 1px solid var(--color-border); border-radius: 12px; padding: 14px;
           margin-bottom: 14px; background: var(--color-card);
@@ -157,6 +177,8 @@ export default function VerificationQueue() {
         .vq-empty-text { margin: 0; font-size: 13px; }
 
         @media (max-width: 600px) {
+          .vq-toolbar { justify-content: stretch; }
+          .vq-toolbar button { width: 100%; }
           .vq-top { flex-wrap: wrap; }
           .vq-main { flex: 1 1 140px; }
           .vq-actions { flex-basis: 100%; }
@@ -172,6 +194,14 @@ export default function VerificationQueue() {
           <div className="vq-empty-icon">✅</div>
           <p className="vq-empty-title">All caught up</p>
           <p className="vq-empty-text">No signups are waiting for a decision.</p>
+        </div>
+      )}
+
+      {users && users.length > 1 && (
+        <div className="vq-toolbar">
+          <button type="button" onClick={askApproveAll} style={btn('outline')}>
+            Approve all ({users.length})
+          </button>
         </div>
       )}
 

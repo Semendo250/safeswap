@@ -72,7 +72,9 @@ export function approveFallbackVerification(userId) {
 export function rejectFallbackVerification(userId, reason) {
   return api.patch(`/admin/verification/${userId}/reject`, { reason });
 }
-
+export function approveAllFallbackVerifications(ids) {
+  return api.post('/admin/verification/approve-all', { ids });
+}
 // ----- IMEI blacklist -----
 export function getBlacklist(params) {
   return api.get('/admin/blacklist', { params });
