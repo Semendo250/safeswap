@@ -17,7 +17,6 @@ import FeePreview from '../components/FeePreview';
 import { optimizeImage } from '../utils/image';
 import PageSkeleton from '../components/Skeleton';
 import HandoverPanel from '../components/HandoverPanel';
-import { useLowData } from '../utils/lowData';
 
 const ICON_PATHS = {
   lock: (
@@ -70,7 +69,6 @@ export default function ListingDetail() {
   const { id } = useParams();
   const { user, token } = useContext(AuthContext);
   const navigate = useNavigate();
-  const lowData = useLowData();
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -497,7 +495,7 @@ export default function ListingDetail() {
               style={{ backgroundImage: `url(${optimizeImage(listing.photos[mainIndex] || listing.photos[0], 160)})` }}
             />
             <img
-              src={optimizeImage(listing.photos[mainIndex] || listing.photos[0], lowData ? 520 : 900)}
+              src={optimizeImage(listing.photos[mainIndex] || listing.photos[0], 900)}
               alt={listing.title}
               decoding="async"
             />
@@ -883,7 +881,7 @@ export default function ListingDetail() {
           )}
 
           <img
-            src={optimizeImage(listing.photos[viewerIndex], lowData ? 900 : 1400)}
+            src={optimizeImage(listing.photos[viewerIndex], 1400)}
             alt={listing.title}
             draggable={false}
             onClick={(e) => e.stopPropagation()}

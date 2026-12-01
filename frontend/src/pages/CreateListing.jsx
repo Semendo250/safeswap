@@ -4,7 +4,6 @@ import CategoryTabs from '../components/CategoryTabs';
 import { createListing } from '../api/listings.api';
 import BackButton from '../components/BackButton';
 import FeePreview from '../components/FeePreview';
-import { compressImage, getLowData, PRESET } from '../utils/lowData';
 
 const cardStyle = {
   background: 'var(--color-card)',
@@ -275,10 +274,8 @@ export default function CreateListing() {
                 ref={proofInputRef}
                 type="file"
                 accept="image/*"
-                                onChange={async (e) => {
-                  const f = e.target.files[0];
-                  setProofPhoto(f ? await compressImage(f, PRESET.proof()) : null);
-                }}
+                onChange={(e) => setProofPhoto(e.target.files[0] || null)}
+                style={{ display: 'none' }}
               />
               <UploadBox
                 icon="⬆️"
@@ -299,11 +296,8 @@ export default function CreateListing() {
               type="file"
               accept="image/*"
               multiple
-                            onChange={async (e) => {
-                const files = Array.from(e.target.files).slice(0, 5);
-                const low = getLowData();
-                setPhotos(await Promise.all(files.map((f) => compressImage(f, PRESET.photo(low)))));
-              }}
+              onChange={(e) => setPhotos(Array.from(e.target.files).slice(0, 5))}
+              style={{ display: 'none' }}
             />
             <UploadBox
               icon="🖼️"

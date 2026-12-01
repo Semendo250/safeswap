@@ -4,7 +4,6 @@ import { AuthContext } from '../context/AuthContext';
 import FavoriteButton from './FavoriteButton';
 import FeePreview from './FeePreview';
 import { optimizeImage } from '../utils/image';
-import { useLowData } from '../utils/lowData';
 
 function statusLabel(l) {
   if (!l.status || l.status === 'active') return '';
@@ -18,7 +17,6 @@ function statusLabel(l) {
 // variant "card" is the big photo card used on Browse.
 export default function ListingCard({ listing, onFavoriteChange, variant = 'row' }) {
   const { user } = useContext(AuthContext);
-  const low = useLowData();
     const [imgLoaded, setImgLoaded] = useState(false);
   const own = user && listing.seller && String(listing.seller._id) === String(user.id);
   const showHeart = user?.role !== 'admin' && !own;
@@ -44,7 +42,7 @@ export default function ListingCard({ listing, onFavoriteChange, variant = 'row'
       >
         <div className={imgLoaded ? 'lc-photo' : 'lc-photo sk'}>
           <img
-            src={optimizeImage(listing.photos?.[0], low ? 260 : 500)}
+            src={optimizeImage(listing.photos?.[0], 500)}
             alt={listing.title}
             loading="lazy"
             decoding="async"
@@ -72,7 +70,7 @@ export default function ListingCard({ listing, onFavoriteChange, variant = 'row'
   return (
     <Link to={`/listings/${listing._id}`} className="divider-row" style={{ color: 'inherit' }}>
       <img
-        src={optimizeImage(listing.photos?.[0], low ? 100 : 160)}
+        src={optimizeImage(listing.photos?.[0], 160)}
         alt={listing.title}
         loading="lazy"
         decoding="async"

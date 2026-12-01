@@ -12,10 +12,7 @@ import ListingManager, { statusText } from '../components/ListingManager';
 import { normalizeKenyanPhone, formatPhone, phoneForInput } from '../utils/phone';
 import FeePreview from '../components/FeePreview';
 import { Sk, SkList } from '../components/Skeleton';
-import SellerStats from '../components/SellerStats';
-import { compressImage, PRESET } from '../utils/lowData';
-import ReferralCard from '../components/ReferralCard';
-import Preferences from '../components/Preferences';
+
 const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 
 export default function Profile() {
@@ -59,7 +56,7 @@ useEffect(() => {
   return () => clearTimeout(timer);
 }, [saved]);
 
-    async function handlePick(e) {
+  function handlePick(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -73,9 +70,8 @@ useEffect(() => {
     }
     setSaveError('');
     setSaved(false);
-    const small = await compressImage(file, PRESET.avatar());
-    setNewPicture(small);
-    setNewPreview(URL.createObjectURL(small));
+    setNewPicture(file);
+    setNewPreview(URL.createObjectURL(file));
   }
 
   async function handleSave(e) {
@@ -250,8 +246,6 @@ useEffect(() => {
       {tab === 'sales' && (
         <div style={{ marginTop: '20px' }}>
           <h3 style={{ fontSize: '16px' }}>Sales</h3>
-                    <ReferralCard />
-                    <SellerStats />
 
           {loading && <SkList count={3} card={false} photo={48} />}
 
@@ -343,7 +337,6 @@ useEffect(() => {
               Only admins can see this. Leave it empty to remove it.
             </p>
           </div>
-                    <Preferences />
 
           {saveError && <p style={{ color: 'var(--color-warning)', margin: 0 }}>{saveError}</p>}
           {saved && <p style={{ color: 'var(--color-success)', margin: 0 }}>Profile updated succesfully</p>}

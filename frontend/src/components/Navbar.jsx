@@ -6,8 +6,6 @@ import { getNeedsAttention } from '../api/admin.api';
 import { getUnreadMessages } from '../api/chat.api';
 import NotificationBell from './NotificationBell';
 import Avatar from './Avatar';
-import { useT } from '../i18n/LanguageContext';
-import { LangToggle } from './Preferences';
 
 const ICON_PATHS = {
   chat: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
@@ -155,7 +153,6 @@ const ADMIN_LINKS = [
   { to: '/admin/users', label: 'Users', icon: 'users' },
   { to: '/admin/verification', label: 'Verification queue', icon: 'idcard' },
   { to: '/admin/listings', label: 'All listings', icon: 'listings' },
-    { to: '/admin/listing-stats', label: 'Listing stats', icon: 'finance' },
   { to: '/admin/requests', label: 'Requests', icon: 'requests' },
   { to: '/admin/flagged', label: 'Flagged queue', icon: 'flag' },
   { to: '/admin/reports', label: 'Reports', icon: 'alert' },
@@ -171,7 +168,6 @@ const ADMIN_LINKS = [
   { to: '/admin/activity', label: 'Activity log', icon: 'history' },
     { to: '/admin/handovers', label: 'Handovers', icon: 'idcard' },
     { to: '/admin/assistant', label: 'Assistant', icon: 'chat' },
-      { to: '/admin/referrals', label: 'Referrals', icon: 'users' },
 ];
 
 // How many items are waiting on each admin page (0 shows no badge)
@@ -208,7 +204,6 @@ export default function Navbar() {
   const location = useLocation();
   const navRef = useRef(null);
   const acctRef = useRef(null);
-  const { t } = useT();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
@@ -527,26 +522,25 @@ export default function Navbar() {
 
             {/* Desktop nav (hidden on phones by CSS above) */}
             <div className="sw-nav-desktop">
-              <Link to="/browse" className="nav-pill">{t('Browse')}</Link>
+              <Link to="/browse" className="nav-pill">Browse</Link>
               {user ? (
                 <>
-                  {!isAdmin && <Link to="/requests" className="nav-pill">{t('Requests')}</Link>}
-                  <Link to="/create-listing" className="sw-create-btn">{t('Create listing')}</Link>
+                  {!isAdmin && <Link to="/requests" className="nav-pill">Requests</Link>}
+                  <Link to="/create-listing" className="sw-create-btn">Create listing</Link>
                   <MessagesLink count={unreadMsgs} active={location.pathname.startsWith('/messages')} />
                   <NotificationBell />
                 </>
               ) : (
                 <>
-                  <Link to="/login" style={{ color: 'var(--color-ink)' }}>{t('Log in')}</Link>
+                  <Link to="/login" style={{ color: 'var(--color-ink)' }}>Log in</Link>
                   <Link
                     to="/signup"
                     style={{ color: '#fff', background: 'var(--color-primary)', padding: '7px 14px', borderRadius: '6px' }}
                   >
-                    {t('Sign up')}
+                    Sign up
                   </Link>
                 </>
               )}
-              <LangToggle />
               <button
                 onClick={toggleTheme}
                 aria-label="Toggle dark mode"
@@ -577,23 +571,23 @@ export default function Navbar() {
                       style={{ width: 230, minWidth: 230, maxWidth: 'calc(100vw - 16px)' }}
                     >
                       <div className="sw-acct-name">{user.fullName || 'Account'}</div>
-                      <Link to="/profile" className={linkClass('/profile')} role="menuitem">{t('Profile')}</Link>
+                      <Link to="/profile" className={linkClass('/profile')} role="menuitem">Profile</Link>
                       {isAdmin && (
                         <Link to="/admin" className={linkClass('/admin', true)} role="menuitem">Admin</Link>
                       )}
                       {!isAdmin && (
                         <>
                           <Link to="/my-purchases" className={linkClass('/my-purchases')} role="menuitem">
-                            {t('My purchases')}
+                            My purchases
                           </Link>
-                          <Link to="/saved" className={linkClass('/saved')} role="menuitem">{t('Saved items')}</Link>
+                          <Link to="/saved" className={linkClass('/saved')} role="menuitem">Saved items</Link>
                           <Link to="/my-complaints" className={linkClass('/my-complaints', true)} role="menuitem">
-                            {t('My complaints')}
+                            My complaints
                           </Link>
                         </>
                       )}
                       <button type="button" onClick={askLogout} className="sw-menu-link" style={logoutLinkStyle}>
-                        {t('Log out')}
+                        Log out
                       </button>
                     </div>
                   )}
@@ -608,11 +602,6 @@ export default function Navbar() {
                 <NotificationBell />
               </span>
             )}
-
-            {/* Language toggle for phones: sits just before the theme toggle */}
-            <span className="sw-nav-burger" style={{ alignItems: 'center' }}>
-              <LangToggle />
-            </span>
 
             {/* Theme toggle for phones: sits next to the hamburger, always visible regardless of menu state */}
             <button
@@ -637,26 +626,26 @@ export default function Navbar() {
 
             {menuOpen && (
               <div style={dropdownStyle}>
-                <Link to="/browse" className={linkClass('/browse')}>{t('Browse')}</Link>
+                <Link to="/browse" className={linkClass('/browse')}>Browse</Link>
                 {user ? (
                   <>
-                    {!isAdmin && <Link to="/my-purchases" className={linkClass('/my-purchases')}>{t('My purchases')}</Link>}
-                    {!isAdmin && <Link to="/saved" className={linkClass('/saved')}>{t('Saved items')}</Link>}
-                    {!isAdmin && <Link to="/requests" className={linkClass('/requests', true)}>{t('Requests')}</Link>}
-                    <Link to="/create-listing" className={linkClass('/create-listing')}>{t('Create listing')}</Link>
+                    {!isAdmin && <Link to="/my-purchases" className={linkClass('/my-purchases')}>My purchases</Link>}
+                    {!isAdmin && <Link to="/saved" className={linkClass('/saved')}>Saved items</Link>}
+                    {!isAdmin && <Link to="/requests" className={linkClass('/requests', true)}>Requests</Link>}
+                    <Link to="/create-listing" className={linkClass('/create-listing')}>Create listing</Link>
                     {isAdmin && <Link to="/admin" className={linkClass('/admin', true)}>Admin</Link>}
-                    <Link to="/profile" className={linkClass('/profile')}>{t('Profile')}</Link>
+                    <Link to="/profile" className={linkClass('/profile')}>Profile</Link>
                     {!isAdmin && (
-                      <Link to="/my-complaints" className={linkClass('/my-complaints', true)}>{t('My complaints')}</Link>
+                      <Link to="/my-complaints" className={linkClass('/my-complaints', true)}>My complaints</Link>
                     )}
                     <button onClick={askLogout} className="sw-menu-link" style={logoutLinkStyle}>
-                      {t('Log out')}
+                      Log out
                     </button>
                   </>
                 ) : (
                   <>
-                    <Link to="/login" className={linkClass('/login')}>{t('Log in')}</Link>
-                    <Link to="/signup" className={linkClass('/signup')}>{t('Sign up')}</Link>
+                    <Link to="/login" className={linkClass('/login')}>Log in</Link>
+                    <Link to="/signup" className={linkClass('/signup')}>Sign up</Link>
                   </>
                 )}
               </div>

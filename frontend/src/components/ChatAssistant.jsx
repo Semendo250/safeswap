@@ -1,18 +1,11 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { useT } from '../i18n/LanguageContext';
 import { askAssistant } from '../api/assistant.api';
 
 const GREETING = {
   role: 'assistant',
   text: "Hi! I'm the SafeSwap Assistant. I can help with listing, buying, payments, safe meetups and your account. What would you like to know?",
-  greeting: true,
-};
-
-const GREETING_SW = {
-  role: 'assistant',
-  text: 'Habari! Mimi ni Msaidizi wa SafeSwap. Naweza kukusaidia kuweka bidhaa, kununua, malipo, maeneo salama ya kukutana na akaunti yako. Ungependa kujua nini?',
   greeting: true,
 };
 
@@ -28,14 +21,6 @@ const SUGGESTIONS = [
   'How do payments work?',
   'How do I install the app?',
   'Who built SafeSwap?',
-];
-
-const SUGGESTIONS_SW = [
-  'Ninanunuaje?',
-  'Ninauzaje?',
-  'Malipo yanafanyaje kazi?',
-  'Ninapakuaje programu?',
-  'Nani alitengeneza SafeSwap?',
 ];
 
 const ADMIN_SUGGESTIONS = [
@@ -117,7 +102,6 @@ export default function ChatAssistant() {
   const { pathname } = useLocation();
   const { user } = useContext(AuthContext);
   const isAdmin = user?.role === 'admin';
-  const { lang, t } = useT();
   const storageKey = isAdmin ? KEY_ADMIN : KEY_USER;
 
   const [open, setOpen] = useState(false);
@@ -132,6 +116,7 @@ export default function ChatAssistant() {
   // On the chat page the send box sits at the bottom, so lift the bubble above it
   const onChatPage = pathname.startsWith('/chat');
   const bubbleBottom = onChatPage || pathname.startsWith('/messages') ? 88 : 16;
+  
 
   // Close the panel when moving to another page
   useEffect(() => {
@@ -152,15 +137,6 @@ export default function ChatAssistant() {
     setMessages(loadSaved(isAdmin));
     setInput('');
   }, [isAdmin]);
-
-  // An untouched greeting follows the chosen language
-  useEffect(() => {
-    setMessages((prev) =>
-      prev.length <= 1 && prev[0] && prev[0].greeting
-        ? [isAdmin ? ADMIN_GREETING : lang === 'sw' ? GREETING_SW : GREETING]
-        : prev
-    );
-  }, [lang, isAdmin]);
 
   useEffect(() => {
     try {
@@ -232,7 +208,7 @@ export default function ChatAssistant() {
     setLoading(true);
 
     try {
-      const res = await askAssistant(message, history, lang);
+      const res = await askAssistant(message, history);
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: res.data.reply, links: res.data.links || [], source: res.data.source },
@@ -266,11 +242,11 @@ export default function ChatAssistant() {
   }
 
   function newChat() {
-    setMessages([isAdmin ? ADMIN_GREETING : lang === 'sw' ? GREETING_SW : GREETING]);
+    setMessages([isAdmin ? ADMIN_GREETING : GREETING]);
     setInput('');
   }
 
-  const chips = isAdmin ? ADMIN_SUGGESTIONS : lang === 'sw' ? SUGGESTIONS_SW : SUGGESTIONS;
+  const chips = isAdmin ? ADMIN_SUGGESTIONS : SUGGESTIONS;
 
   return (
     <>
@@ -375,7 +351,7 @@ export default function ChatAssistant() {
         .swa-dots i:nth-child(2) { animation-delay: 0.2s; }
         .swa-dots i:nth-child(3) { animation-delay: 0.4s; }
         @keyframes swa-blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
-        .swa-msg.swa-skel { width: 76%; display: flex; flex-direction: column; gap: 9px; padding: 14px; }
+                .swa-msg.swa-skel { width: 76%; display: flex; flex-direction: column; gap: 9px; padding: 14px; }
         .swa-sk {
           display: block; height: 10px; border-radius: 6px;
           background: linear-gradient(90deg, var(--color-border) 25%, var(--color-surface) 50%, var(--color-border) 75%);
@@ -450,6 +426,7 @@ export default function ChatAssistant() {
           className="swa-panel"
           role="dialog"
           aria-label="SafeSwap Assistant"
+          
         >
           <div className="swa-head">
             <span className="swa-logo">
@@ -462,11 +439,11 @@ export default function ChatAssistant() {
               </div>
               <div className="swa-sub">
                 <i />
-                {isAdmin ? 'Read-only admin helper' : t('Ask me about SafeSwap')}
+                {isAdmin ? 'Read-only admin helper' : 'Ask me about SafeSwap'}
               </div>
             </div>
             <button type="button" className="swa-hbtn" onClick={newChat}>
-              {t('New chat')}
+              New chat
             </button>
             <button type="button" className="swa-hbtn icon" onClick={() => setOpen(false)} aria-label="Close assistant">
               ✕
@@ -538,7 +515,7 @@ export default function ChatAssistant() {
               data-form-type="other"
               value={input}
               maxLength={MAX_LEN}
-              placeholder={isAdmin ? 'Ask, paste an ID, or request a draft...' : t('Ask about SafeSwap...')}
+              placeholder={isAdmin ? 'Ask, paste an ID, or request a draft...' : 'Ask about SafeSwap...'}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
               aria-label="Type your question"
@@ -562,7 +539,7 @@ export default function ChatAssistant() {
               'Admin mode: I only read and suggest. You take the actions.'
             ) : (
               <>
-                {t('Need more help?')} <Link to="/support" onClick={() => setOpen(false)}>{t('Visit Support')}</Link>
+                Need more help? <Link to="/support" onClick={() => setOpen(false)}>Visit Support</Link>
               </>
             )}
           </div>

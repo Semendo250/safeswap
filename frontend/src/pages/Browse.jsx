@@ -3,8 +3,6 @@ import CategoryTabs from '../components/CategoryTabs';
 import ListingCard from '../components/ListingCard';
 import { getListings } from '../api/listings.api';
 import { SkGrid } from '../components/Skeleton';
-import { useLowData } from '../utils/lowData';
-import { useT } from '../i18n/LanguageContext';
 function useDebounced(value, delay = 400) {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -24,9 +22,6 @@ export default function Browse() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-    const low = useLowData();
-  const { t } = useT();
-  const [shown, setShown] = useState(8);
 
   const dSearch = useDebounced(search);
   const dMin = useDebounced(minPrice);
@@ -36,7 +31,6 @@ export default function Browse() {
 
   useEffect(() => {
     let cancelled = false;
-    setShown(8);
     setLoading(true);
     setError(false);
     getListings(category, { search: dSearch.trim(), minPrice: dMin, maxPrice: dMax, sort })
@@ -135,20 +129,20 @@ export default function Browse() {
         }
       `}</style>
 
-      <h1 style={{ fontSize: '26px', marginBottom: '18px' }}>{t('Browse listings')}</h1>
+      <h1 style={{ fontSize: '26px', marginBottom: '18px' }}>Browse listings</h1>
       <CategoryTabs value={category} onChange={setCategory} />
 
       <div className="browse-filters">
         <input
           type="search"
-          placeholder={t('Search listings, e.g. Samsung, charger, laptop')}
+          placeholder="Search listings, e.g. Samsung, charger, laptop"
           value={search}
           maxLength={60}
           onChange={(e) => setSearch(e.target.value)}
         />
         <div className="browse-row">
           <div className="browse-field">
-            <label className="browse-label">{t('Min price')}</label>
+            <label className="browse-label">Min price</label>
             <input
               type="number"
               inputMode="numeric"
@@ -159,7 +153,7 @@ export default function Browse() {
             />
           </div>
           <div className="browse-field">
-            <label className="browse-label">{t('Max price')}</label>
+            <label className="browse-label">Max price</label>
             <input
               type="number"
               inputMode="numeric"
@@ -170,11 +164,11 @@ export default function Browse() {
             />
           </div>
           <div className="browse-field">
-            <label className="browse-label">{t('Sort by')}</label>
+            <label className="browse-label">Sort by</label>
             <select value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="newest">{t('Newest')}</option>
-              <option value="cheapest">{t('Cheapest first')}</option>
-              <option value="expensive">{t('Most expensive first')}</option>
+              <option value="newest">Newest</option>
+              <option value="cheapest">Cheapest first</option>
+              <option value="expensive">Most expensive first</option>
             </select>
           </div>
         </div>
@@ -185,7 +179,7 @@ export default function Browse() {
               onClick={clearFilters}
               style={{ minWidth: 0, padding: '6px 12px', fontSize: 13 }}
             >
-              {t('Clear filters')}
+              Clear filters
             </button>
           </div>
         )}
@@ -201,7 +195,7 @@ export default function Browse() {
               : "Couldn't load listings. Check your connection and try again."}
           </p>
           <button type="button" onClick={() => setReloadKey((k) => k + 1)}>
-            {t('Try again')}
+            Try again
           </button>
         </div>
       )}
@@ -213,17 +207,10 @@ export default function Browse() {
       )}
 
       <div className="browse-grid" style={loading ? { display: 'none' } : undefined}>
-        {(low ? listings.slice(0, shown) : listings).map((listing) => (
+        {listings.map((listing) => (
           <ListingCard key={listing._id} listing={listing} variant="card" />
         ))}
       </div>
-            {low && !loading && shown < listings.length && (
-        <div style={{ textAlign: 'center', margin: '16px 0' }}>
-          <button type="button" onClick={() => setShown((n) => n + 8)}>
-            {t('Show more')}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

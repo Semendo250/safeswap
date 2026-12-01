@@ -48,6 +48,3 @@ export function deleteListing(id) {
 export function getMyListings() {
   return api.get('/listings/mine');
 }
-export function getMyListingStats() {
-  return api.get('/listings/mine/stats');
-}

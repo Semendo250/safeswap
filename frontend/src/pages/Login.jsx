@@ -2,7 +2,6 @@ import { useState, useContext, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { login, getApprovalStatus } from '../api/auth.api';
 import { AuthContext } from '../context/AuthContext';
-import { useT } from '../i18n/LanguageContext';
 import PasswordInput from '../components/PasswordInput';
 import BackButton from '../components/BackButton';
 
@@ -33,7 +32,6 @@ const BANNER_COLORS = {
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useT();
   const { login: loginUser } = useContext(AuthContext);
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
@@ -106,8 +104,8 @@ export default function Login() {
           </div>
 
           <img src="/logo-icon.svg" alt="SafeSwap" className="auth-logo" />
-          <h2 className="auth-title">{t('Welcome back')}</h2>
-          <p className="auth-subtitle">{t('Log in to buy and sell safely on SafeSwap.')}</p>
+          <h2 className="auth-title">Welcome back</h2>
+          <p className="auth-subtitle">Log in to buy and sell safely on SafeSwap.</p>
 
           {banner && (
             <div
@@ -122,7 +120,7 @@ export default function Login() {
           <form onSubmit={handleSubmit} className="auth-form">
             <div className="auth-field">
               <label className="auth-label" htmlFor="login-email">
-                {t('Email')}
+                Email
               </label>
               <input
                 id="login-email"
@@ -136,24 +134,24 @@ export default function Login() {
             </div>
 
             <div className="auth-field">
-              <label className="auth-label">{t('Password')}</label>
-              <PasswordInput name="password" placeholder={t('Enter your password')} value={form.password} onChange={handleChange} />
+              <label className="auth-label">Password</label>
+              <PasswordInput name="password" placeholder="Enter your password" value={form.password} onChange={handleChange} />
             </div>
 
             <div className="auth-forgot">
-              <Link to="/forgot-password">{t('Forgot password?')}</Link>
+              <Link to="/forgot-password">Forgot password?</Link>
             </div>
 
             {error && <p className="auth-error">{error}</p>}
 
             <button type="submit" className="auth-submit" disabled={submitting}>
-              {submitting ? t('Logging in...') : t('Log in')}
+              {submitting ? 'Logging in...' : 'Log in'}
             </button>
           </form>
 
-          <div className="auth-divider">{t('New to SafeSwap?')}</div>
+          <div className="auth-divider">New to SafeSwap?</div>
           <Link to="/signup" className="auth-alt">
-            {t('Create an account')}
+            Create an account
           </Link>
         </div>
       </div>
