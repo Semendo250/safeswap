@@ -239,11 +239,11 @@ const KNOWLEDGE = [
     keywords: ['support', 'contact', 'contact us', 'contact support', 'help me', 'customer care', 'customer service', 'talk to human', 'talk to a person', 'delete account', 'email', 'whatsapp', 'call you', 'phone number for support'],
     answer: `You can reach the team on the Support page: WhatsApp, call, SMS or email, plus a complaint form. Describe your problem with as much detail as you can and they will help you.`,
   },
-    {
+      {
     id: 'handover',
     title: 'Confirming the handover',
-    keywords: ['handover', 'confirm handover', 'confirm meetup', 'confirm item', 'release payment', 'release money', 'when does seller get paid', 'seller get paid', 'received the item'],
-    answer: `After you pay, SafeSwap holds the money. Meet the seller at the safe meetup spot and check the item. Only when you have the item and are happy with it, open the listing and confirm the handover. This releases the payment to the seller and marks the item as sold. Only the buyer who paid can confirm, and the seller cannot. Afterwards you can rate the seller. If something is wrong, do not confirm. Contact support instead.`,
+    keywords: ['handover', 'confirm handover', 'confirm meetup', 'confirm item', 'release payment', 'release money', 'when does seller get paid', 'seller get paid', 'received the item', 'qr', 'qr code', 'scan', 'scan code'],
+    answer: `After you pay, SafeSwap holds the money. Meet the seller at the safe meetup spot and check the item. When you are happy, the seller opens the listing and taps Show handover QR. You open the same listing, tap Scan to confirm, and scan the seller's QR code. If your camera does not work, type the 6-digit code under the QR instead. You then see the amount and confirm, and the payment is released and the deal is marked complete. The QR expires after a few minutes, so ask for a new one if it times out. Never scan or confirm before you have the item, and never scan a QR that someone sends you as a picture. Only the buyer who paid can scan it. If something is wrong, do not confirm. Contact support instead.`,
   },
   {
     id: 'manage-listing',

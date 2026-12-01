@@ -92,6 +92,12 @@ const ADMIN_KNOWLEDGE = [
     keywords: ['activity log', 'audit log', 'audit', 'who did what'],
     answer: `The Activity log records actions taken in the admin area. Use it to see what was changed and by whom when something needs to be traced.`,
   },
+    {
+    id: 'a-handover',
+    title: 'QR handovers',
+    keywords: ['handover', 'handovers', 'qr', 'qr code', 'scan', 'scans', 'handover expiry', 'failed scans'],
+    answer: `The Handovers page shows how QR confirmations are going: codes shown, successful scans, failed scans by reason (expired, wrong person, wrong code, already used, payment not held), and comments from both buyer and seller. You can change the QR expiry (2 to 60 minutes), turn the 6-digit code fallback on or off, and choose whether new payments must use the QR. Payments made before the feature launched keep the old confirm button. If a payment stays held because nobody scanned, follow up with both sides before releasing it from Payments.`,
+  },
 ];
 
 function normalize(s) {

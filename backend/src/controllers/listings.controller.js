@@ -10,6 +10,7 @@ const { getActiveZoneNames } = require('../utils/safeZones');
 const { parsePrice, getAgreementInfo, sweepOffers } = require('../utils/offers');
 const { notifyPriceDrop } = require('../utils/favorites');
 const { maybeRunExpirySweep } = require('../utils/listingExpiry');
+const { getHandoverSettings } = require('../utils/handoverSettings');
 
 const SELLER_PUBLIC_FIELDS =
   'fullName trustScore verificationPath completedSales profilePicture ratingAverage ratingCount';
@@ -459,6 +460,12 @@ async function confirmMeetup(req, res) {
     }
     if (String(held.buyerId) !== callerId) {
       return res.status(403).json({ error: 'Only the buyer who paid can confirm this meetup.' });
+    }
+        const hs = await getHandoverSettings();
+    if (hs.requireQr && new Date(held.createdAt) >= hs.launchedAt) {
+      return res.status(403).json({
+        error: 'Ask the seller to show the handover QR code, then scan it to confirm.',
+      });
     }
 
     const released = await paymentStore.releaseByListingId(listing._id.toString());

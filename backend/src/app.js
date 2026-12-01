@@ -18,6 +18,7 @@ const b2cRoutes = require('./routes/b2c.routes');
 const requestsRoutes = require('./routes/requests.routes');
 const assistantRoutes = require('./routes/assistant.routes');
 const compression = require('compression');
+const handoverRoutes = require('./routes/handover.routes');
 
 const app = express();
 // Behind Render's proxy: lets req.ip be the real visitor (needed for the assistant's rate limit)
@@ -52,6 +53,7 @@ app.use('/api/payments', paymentsRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/disputes', disputesRoutes);
 app.use('/api/offers', offersRoutes);
+app.use('/api/handover', handoverRoutes);
 app.use('/api/reviews', reviewsRoutes);
 app.use('/api/favorites', favoritesRoutes);
 app.use('/api/blocks', blocksRoutes);

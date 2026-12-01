@@ -18,6 +18,7 @@ const transfers = require('../controllers/adminTransfers.controller');
 const requestsAdmin = require('../controllers/adminRequests.controller');
 const receipts = require('../controllers/adminReceipts.controller');
 const verifyAdmin = require('../controllers/adminVerification.controller');
+const handoverAdmin = require('../controllers/adminHandover.controller');
 const assistantAdmin = require('../controllers/adminAssistant.controller');
 router.use(authMiddleware, adminMiddleware); // every admin route requires admin role
 
@@ -111,4 +112,8 @@ router.patch('/requests/:id/restore', requestsAdmin.restoreRequest);
 
 router.post('/finance/settlements/:id/send', transfers.sendNow);
 router.post('/finance/settlements/:id/reset-transfer', transfers.resetTransfer);
+router.get('/handovers/settings', handoverAdmin.getSettings);
+router.patch('/handovers/settings', handoverAdmin.updateSettings);
+router.get('/handovers/stats', handoverAdmin.getStats);
+router.get('/handovers', handoverAdmin.list);
 module.exports = router;
