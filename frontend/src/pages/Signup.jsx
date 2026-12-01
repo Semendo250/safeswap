@@ -1,12 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { signup, getApprovalStatus } from '../api/auth.api';
+import { useT } from '../i18n/LanguageContext';
 import PasswordInput from '../components/PasswordInput';
 import PasswordRequirements from '../components/PasswordRequirements';
 import { isPasswordValid } from '../utils/password';
 import BackButton from '../components/BackButton';
 import Avatar from '../components/Avatar';
 import { normalizeKenyanPhone } from '../utils/phone';
+import { compressImage, PRESET } from '../utils/lowData';
 
 const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 const PENDING_KEY = 'safeswap_pending_signup';
@@ -59,7 +61,15 @@ function StatusIcon({ name }) {
 
 export default function Signup() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ fullName: '', email: '', password: '', phone: '' });
+  const { t } = useT();
+  // A share link like /signup?ref=ABC123 pre-fills the referral code
+  const [form, setForm] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    phone: '',
+    referralCode: (new URLSearchParams(window.location.search).get('ref') || '').toUpperCase().slice(0, 12),
+  });
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [error, setError] = useState('');
@@ -117,7 +127,7 @@ export default function Signup() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function handlePick(e) {
+  async function handlePick(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -130,8 +140,9 @@ export default function Signup() {
       return;
     }
     setError('');
-    setPicture(file);
-    setPreview(URL.createObjectURL(file));
+    const small = await compressImage(file, PRESET.avatar());
+    setPicture(small);
+    setPreview(URL.createObjectURL(small));
   }
 
   function removePicture() {
@@ -161,6 +172,7 @@ export default function Signup() {
     data.append('email', form.email);
     data.append('password', form.password);
     data.append('phone', form.phone.trim());
+    if (form.referralCode.trim()) data.append('referralCode', form.referralCode.trim());
     if (picture) data.append('profilePicture', picture);
 
     try {
@@ -286,8 +298,8 @@ export default function Signup() {
           </div>
 
           <img src="/logo-icon.svg" alt="SafeSwap" className="auth-logo" />
-          <h2 className="auth-title">Create your account</h2>
-          <p className="auth-subtitle">Join SafeSwap to buy and sell safely.</p>
+          <h2 className="auth-title">{t('Create your account')}</h2>
+          <p className="auth-subtitle">{t('Join SafeSwap to buy and sell safely.')}</p>
 
           <form onSubmit={handleSubmit} className="auth-form">
             <div className="auth-avatar">
@@ -314,7 +326,7 @@ export default function Signup() {
 
             <div className="auth-field">
               <label className="auth-label" htmlFor="signup-name">
-                Full name
+                {t('Full name')}
               </label>
               <input
                 id="signup-name"
@@ -328,7 +340,7 @@ export default function Signup() {
 
             <div className="auth-field">
               <label className="auth-label" htmlFor="signup-email">
-                Email
+                {t('Email')}
               </label>
               <input
                 id="signup-email"
@@ -343,7 +355,7 @@ export default function Signup() {
 
             <div className="auth-field">
               <label className="auth-label" htmlFor="signup-phone">
-                Phone number
+                {t('Phone number')}
               </label>
               <input
                 id="signup-phone"
@@ -358,7 +370,21 @@ export default function Signup() {
             </div>
 
             <div className="auth-field">
-              <label className="auth-label">Password</label>
+              <label className="auth-label" htmlFor="signup-ref">
+                {t('Referral code (optional)')}
+              </label>
+              <input
+                id="signup-ref"
+                name="referralCode"
+                placeholder="e.g. K7M2QX"
+                maxLength={12}
+                value={form.referralCode}
+                onChange={(e) => setForm({ ...form, referralCode: e.target.value.toUpperCase() })}
+              />
+            </div>
+
+            <div className="auth-field">
+              <label className="auth-label">{t('Password')}</label>
               <PasswordInput
                 name="password"
                 placeholder="Create a password"
@@ -373,7 +399,7 @@ export default function Signup() {
             </div>
 
             <div className="auth-field">
-              <label className="auth-label">Confirm password</label>
+              <label className="auth-label">{t('Confirm password')}</label>
               <PasswordInput
                 name="confirmPassword"
                 placeholder="Re-enter your password"
@@ -385,13 +411,13 @@ export default function Signup() {
             {error && <p className="auth-error">{error}</p>}
 
             <button type="submit" className="auth-submit" disabled={submitting}>
-              {submitting ? 'Submitting...' : 'Sign up'}
+              {submitting ? t('Submitting...') : t('Sign up')}
             </button>
           </form>
 
-          <div className="auth-divider">Already have an account?</div>
+          <div className="auth-divider">{t('Already have an account?')}</div>
           <Link to="/login" className="auth-alt">
-            Log in
+            {t('Log in')}
           </Link>
         </div>
       </div>

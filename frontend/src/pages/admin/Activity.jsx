@@ -46,6 +46,7 @@ const ACTION_LABEL = {
   'report.dismiss': 'Report dismissed',
   'review.delete': 'Review deleted',
     'settings.handover': 'Handover settings changed',
+      'settings.referral': 'Referral settings changed',
 };
 
 const CATEGORIES = [
