@@ -270,3 +270,6 @@ export const getReferralSettings = () => api.get('/admin/referrals/settings');
 export const updateReferralSettings = (payload) => api.patch('/admin/referrals/settings', payload);
 export const getReferralStats = () => api.get('/admin/referrals/stats');
 export const getReferrals = (params) => api.get('/admin/referrals', { params });
+export function getListingStatsAdmin(days = 7) {
+  return api.get('/admin/listings/stats', {params:{days}});
+}
