@@ -1,6 +1,7 @@
 import { useContext } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useT } from '../i18n/LanguageContext';
 import { Sk, SkLines } from '../components/Skeleton';
 
 const STEPS = [
@@ -101,6 +102,7 @@ function PhoneArt() {
 
 export default function Landing() {
   const { user, loading } = useContext(AuthContext);
+  const { t } = useT();
   if (loading) {
     return (
       <div className="sk-page" role="status" aria-label="Loading page" style={{ paddingTop: 40 }}>
@@ -123,23 +125,22 @@ export default function Landing() {
       <section className="lp-hero">
         <div className="lp-wrap lp-hero-grid">
           <div>
-            <h1 className="lp-h1">Buy and sell secondhand on campus without the risk.</h1>
+            <h1 className="lp-h1">{t('Buy and sell secondhand on campus without the risk.')}</h1>
             <p className="lp-lead">
-              SafeSwap checks phone IMEIs against a blacklist, verifies students, and holds your M-Pesa payment
-              until you confirm the handover.
+              {t('SafeSwap checks phone IMEIs against a blacklist, verifies students, and holds your M-Pesa payment until you confirm the handover.')}
             </p>
             <div className="lp-actions">
-              <Link to="/browse" className="lp-btn lp-btn-primary">Browse listings</Link>
+              <Link to="/browse" className="lp-btn lp-btn-primary">{t('Browse listings')}</Link>
               {user ? (
-                <Link to="/create-listing" className="lp-btn lp-btn-outline">Create a listing</Link>
+                <Link to="/create-listing" className="lp-btn lp-btn-outline">{t('Create a listing')}</Link>
               ) : (
-                <Link to="/signup" className="lp-btn lp-btn-outline">Create account</Link>
+                <Link to="/signup" className="lp-btn lp-btn-outline">{t('Create account')}</Link>
               )}
               <button type="button" className="lp-textlink" onClick={scrollToHow}>
-                See how it works
+                {t('See how it works')}
               </button>
             </div>
-            {!user && <p className="lp-note">Sign up with your university email to get a verified badge.</p>}
+            {!user && <p className="lp-note">{t('Sign up with your university email to get a verified badge.')}</p>}
           </div>
 
           {/* Sample listing: shows the checks every deal goes through */}
@@ -170,15 +171,15 @@ export default function Landing() {
       {/* How a deal works */}
       <section id="how-it-works" className="lp-band lp-section" aria-labelledby="lp-how-title">
         <div className="lp-wrap">
-          <h2 id="lp-how-title" className="lp-h2">How a deal works</h2>
-          <p className="lp-sub">Four steps from finding an item to the seller getting paid.</p>
+          <h2 id="lp-how-title" className="lp-h2">{t('How a deal works')}</h2>
+          <p className="lp-sub">{t('Four steps from finding an item to the seller getting paid.')}</p>
           <ol className="lp-steps">
             {STEPS.map((s, i) => (
               <li key={s.title} className="lp-step">
                 <span className="lp-step-num" aria-hidden="true">{i + 1}</span>
                 <div>
-                  <h3>{s.title}</h3>
-                  <p>{s.text}</p>
+                  <h3>{t(s.title)}</h3>
+                  <p>{t(s.text)}</p>
                 </div>
               </li>
             ))}
@@ -189,17 +190,17 @@ export default function Landing() {
       {/* Safety features */}
       <section className="lp-section" aria-labelledby="lp-safe-title">
         <div className="lp-wrap">
-          <h2 id="lp-safe-title" className="lp-h2">Safety built into every listing</h2>
+          <h2 id="lp-safe-title" className="lp-h2">{t('Safety built into every listing')}</h2>
           <p className="lp-sub">
-            You shouldn't have to trust a stranger. SafeSwap gives you something to check instead.
+            {t("You shouldn't have to trust a stranger. SafeSwap gives you something to check instead.")}
           </p>
           <ul className="lp-features">
             {FEATURES.map((f) => (
               <li key={f.title} className="lp-feature">
                 <CheckIcon />
                 <div>
-                  <h3>{f.title}</h3>
-                  <p>{f.text}</p>
+                  <h3>{t(f.title)}</h3>
+                  <p>{t(f.text)}</p>
                 </div>
               </li>
             ))}
@@ -211,9 +212,9 @@ export default function Landing() {
       <section className="lp-wrap lp-zones-wrap" aria-labelledby="lp-zones-title">
         <div className="lp-zones">
           <div>
-            <h2 id="lp-zones-title" className="lp-h2">Meet where people are around</h2>
+            <h2 id="lp-zones-title" className="lp-h2">{t('Meet where people are around')}</h2>
             <p className="lp-sub">
-              When you agree a deal, pick one of four campus safe zones for the handover.
+              {t('When you agree a deal, pick one of four campus safe zones for the handover.')}
             </p>
           </div>
           <div className="lp-pills">

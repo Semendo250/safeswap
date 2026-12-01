@@ -1,6 +1,8 @@
 import { useContext } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useT } from '../i18n/LanguageContext';
+import Preferences from './Preferences';
 import { WHATSAPP_URL, WHATSAPP_LABEL, PHONE_LABEL, PHONE_TEL, PHONE_SMS, SUPPORT_EMAIL } from '../utils/contact';
 
 const OFFERS = [
@@ -16,6 +18,7 @@ export default function Footer() {
   const { user } = useContext(AuthContext);
   const { pathname } = useLocation();
   const year = new Date().getFullYear();
+  const { t } = useT();
 
   // Logged-in people get the short footer everywhere except the landing page
   const compact = !!user && pathname !== '/';
@@ -26,11 +29,12 @@ export default function Footer() {
         <div className="sf-compact-inner">
           <span>&copy; {year} SafeSwap. All rights reserved.</span>
           <nav aria-label="Footer">
-            <Link to="/terms">Terms</Link>
-            <Link to="/privacy">Privacy</Link>
-            <Link to="/support">Support</Link>
+            <Link to="/terms">{t('Terms')}</Link>
+            <Link to="/privacy">{t('Privacy')}</Link>
+            <Link to="/support">{t('Support')}</Link>
           </nav>
         </div>
+        <Preferences />
       </footer>
     );
   }
@@ -48,23 +52,23 @@ export default function Footer() {
           </div>
 
           <div>
-            <h4>What SafeSwap offers</h4>
+            <h4>{t('What SafeSwap offers')}</h4>
             <ul className="sf-offers">
               {OFFERS.map((o) => (
-                <li key={o}>{o}</li>
+                <li key={o}>{t(o)}</li>
               ))}
             </ul>
           </div>
 
           <div>
-            <h4>Support</h4>
+            <h4>{t('Support')}</h4>
             <ul>
               <li>
                 <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
                   WhatsApp {WHATSAPP_LABEL}
                 </a>
               </li>
-                            <li>
+              <li>
                 <a href={PHONE_TEL}>Call {PHONE_LABEL}</a>
               </li>
               <li>
@@ -76,19 +80,19 @@ export default function Footer() {
                 </a>
               </li>
               <li>
-                <Link to="/support">Help and safety</Link>
+                <Link to="/support">{t('Help and safety')}</Link>
               </li>
             </ul>
           </div>
 
           <div>
-            <h4>Legal</h4>
+            <h4>{t('Legal')}</h4>
             <ul>
               <li>
-                <Link to="/terms">Terms and Conditions</Link>
+                <Link to="/terms">{t('Terms and Conditions')}</Link>
               </li>
               <li>
-                <Link to="/privacy">Privacy Policy</Link>
+                <Link to="/privacy">{t('Privacy Policy')}</Link>
               </li>
             </ul>
           </div>
@@ -99,6 +103,8 @@ export default function Footer() {
           our blacklist, and is reviewed by an admin before it goes live.{' '}
           <Link to="/support">See how the IMEI check works</Link>
         </div>
+
+        <Preferences />
 
         <div className="sf-bottom">
           <span>&copy; {year} SafeSwap. All rights reserved.</span>
