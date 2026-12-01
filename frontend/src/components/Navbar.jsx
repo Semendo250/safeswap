@@ -166,6 +166,7 @@ const ADMIN_LINKS = [
   { to: '/admin/broadcast', label: 'Broadcast', icon: 'broadcast' },
   { to: '/admin/safe-zones', label: 'Meetup spots', icon: 'pin' },
   { to: '/admin/activity', label: 'Activity log', icon: 'history' },
+    { to: '/admin/handovers', label: 'Handovers', icon: 'idcard' },
     { to: '/admin/assistant', label: 'Assistant', icon: 'chat' },
 ];
 

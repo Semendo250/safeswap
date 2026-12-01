@@ -45,6 +45,7 @@ const ACTION_LABEL = {
   'report.uphold': 'Report upheld',
   'report.dismiss': 'Report dismissed',
   'review.delete': 'Review deleted',
+    'settings.handover': 'Handover settings changed',
 };
 
 const CATEGORIES = [

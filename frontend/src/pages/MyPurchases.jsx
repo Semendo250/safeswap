@@ -82,8 +82,8 @@ function describe(p) {
       next: true,
       text:
         l && l.meetupSafeZone
-          ? `Meet at ${l.meetupSafeZone}. Open the listing and confirm once you have the item.`
-          : 'Open the listing, pick a safe zone and arrange the meetup with the seller.',
+          ? `Meet at ${l.meetupSafeZone}. Open the listing and scan the seller's QR code once you have the item.`
+          : 'Open the listing, pick a safe zone and arrange the meetup. Scan the seller\'s QR code once you have the item.',
     };
   }
   if (p.status === 'released') {

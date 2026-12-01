@@ -16,6 +16,7 @@ import { Stars } from '../components/Stars';
 import FeePreview from '../components/FeePreview';
 import { optimizeImage } from '../utils/image';
 import PageSkeleton from '../components/Skeleton';
+import HandoverPanel from '../components/HandoverPanel';
 
 const ICON_PATHS = {
   lock: (
@@ -71,6 +72,7 @@ export default function ListingDetail() {
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+    const [handoverInfo, setHandoverInfo] = useState(null);
 
   const [phone, setPhone] = useState('');
   const [checkoutId, setCheckoutId] = useState(null);
@@ -239,6 +241,11 @@ export default function ListingDetail() {
   }
   function showNext() {
     setViewerIndex((i) => (i + 1) % photoCount);
+  }
+    function reloadListing() {
+    getListingById(id)
+      .then((res) => setListing(res.data))
+      .catch(() => {});
   }
 
   function handleMessageSeller() {
@@ -673,6 +680,9 @@ export default function ListingDetail() {
               </div>
             ))}
         </div>
+                {user && !isAdmin && (
+          <HandoverPanel listingId={listing._id} onStatus={setHandoverInfo} onCompleted={reloadListing} />
+        )}
 
         {!isOwnListing && listing.status === 'active' && (
           <>
@@ -701,7 +711,7 @@ export default function ListingDetail() {
               />
               {loginNotice === 'meetup' && !user && loginNoticeEl}
 
-              {listing.meetupSafeZone && !listing.meetupConfirmed && (
+                            {listing.meetupSafeZone && !listing.meetupConfirmed && !(handoverInfo && handoverInfo.role && !handoverInfo.manualConfirmAllowed) && (
                 <>
                   <button type="button" className="ld-confirm-btn" onClick={handleConfirmMeetup}>
                     <Icon name="check" />

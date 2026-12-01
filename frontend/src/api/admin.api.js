@@ -252,3 +252,16 @@ export function restoreRequestAdmin(id, reason) {
 export function getAssistantStats(days = 7) {
   return api.get('/admin/assistant-stats', { params: { days } });
 }
+// ----- QR handovers -----
+export function getHandoverSettings() {
+  return api.get('/admin/handovers/settings');
+}
+export function updateHandoverSettings(payload) {
+  return api.patch('/admin/handovers/settings', payload);
+}
+export function getHandoverStats(days = 7) {
+  return api.get('/admin/handovers/stats', { params: { days } });
+}
+export function getHandovers(params) {
+  return api.get('/admin/handovers', { params });
+}

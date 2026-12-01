@@ -79,6 +79,7 @@ const Reports = lazyPage(() => import('./pages/admin/Reports'));
 const Reviews = lazyPage(() => import('./pages/admin/Reviews'));
 const Blocks = lazyPage(() => import('./pages/admin/Blocks'));
 const AdminRequests = lazyPage(() => import('./pages/admin/Requests'));
+const AdminHandovers = lazyPage(() => import('./pages/admin/Handovers'));
 
 // Opens every new page at the top, so footer links don't land halfway down
 function ScrollToTop() {
@@ -157,6 +158,7 @@ function App() {
             <Route path="/report/:id" element={<StudentOnly><ReportListing /></StudentOnly>} />
             <Route path="/my-complaints" element={<StudentOnly><MyComplaints /></StudentOnly>} />
             <Route path="/my-complaints/:id" element={<StudentOnly><ComplaintThread /></StudentOnly>} />
+                        <Route path="/admin/handovers" element={<AdminHandovers />} />
           </Routes>
         </Suspense>
       </div>
