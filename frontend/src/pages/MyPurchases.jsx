@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import BackButton from '../components/BackButton';
 import { getMyPurchases } from '../api/payments.api';
+import { SkList } from '../components/Skeleton';
 
 const fmt = (n) => `KES ${Number(n).toLocaleString()}`;
 
