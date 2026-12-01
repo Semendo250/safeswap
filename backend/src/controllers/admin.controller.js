@@ -930,6 +930,32 @@ async function getAuditLog(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
+async function getListingStatsAdmin(req, res) {
+  try {
+    const days = Number(req.query.days) || 7;
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    const listings = await Listing.find({ createdAt: { $gte: since } })
+      .select('title price views status createdAt seller')
+      .populate('seller', 'name phone')
+      .sort({ views: -1 })
+      .lean();
+
+    const mostViewed = listings.filter(l => (l.views || 0) > 0);
+    const noViews = listings.filter(l => (l.views || 0) === 0);
+
+    return res.json({
+      mostViewed,
+      viewedNoOffers: mostViewed,
+      noViews,
+      total: listings.length,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+}
+
+
 
 module.exports = {
   getOverview,
@@ -952,4 +978,5 @@ module.exports = {
   getPayments,
   updatePaymentStatus,
   getAuditLog,
+  getListingStatsAdmin,
 };
