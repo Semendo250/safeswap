@@ -2,6 +2,8 @@ const Payment = require('../models/Payment');
 const Listing = require('../models/Listing');
 const Settlement = require('../models/Settlement');
 const { getFeeRates, rateFor } = require('./financeSettings');
+const User = require('../models/User');
+const { getReferralSettings } = require('./referralSettings');
 
 const BATCH = 500;
 
@@ -53,14 +55,45 @@ async function createMissingSettlements(rates) {
     ]);
     if (!rows.length) return;
 
+    // Sellers with a referral fee credit
+    const ref = await getReferralSettings();
+    const credits = new Map();
+    if (ref.enabled) {
+      const sellerIds = [
+        ...new Set(
+          rows
+            .filter((p) => p.status === 'released' && p._l && p._l[0] && p._l[0].seller)
+            .map((p) => String(p._l[0].seller))
+        ),
+      ];
+      if (sellerIds.length) {
+        const us = await User.find({ _id: { $in: sellerIds }, feeCredits: { $gt: 0 } })
+          .select('feeCredits')
+          .lean();
+        us.forEach((u) => credits.set(String(u._id), u.feeCredits));
+      }
+    }
+    const usedCredits = [];
+
     const docs = rows.map((p) => {
       const l = p._l && p._l[0];
-      // The amount the buyer actually paid, which is the agreed price when an offer was accepted
       const gross = Number(p.amount != null ? p.amount : l ? l.price : 0) || 0;
       const isRefund = p.status === 'refunded';
       const category = l ? l.category : undefined;
-            const rate = isRefund ? 0 : rateFor(rates, category, gross);
-      const fee = isRefund ? 0 : calcFee(gross, rate);
+      let rate = isRefund ? 0 : rateFor(rates, category, gross);
+      let fee = isRefund ? 0 : calcFee(gross, rate);
+      let note;
+
+      const sellerKey = l && l.seller ? String(l.seller) : null;
+      if (!isRefund && fee > 0 && sellerKey && (credits.get(sellerKey) || 0) > 0) {
+        const off = Math.round((fee * ref.discountPercent) / 100);
+        fee -= off;
+        rate = Math.round((fee / gross) * 10000) / 100; // effective percentage after the discount
+        credits.set(sellerKey, credits.get(sellerKey) - 1);
+        usedCredits.push(sellerKey);
+        note = `Referral reward: fee reduced by KES ${off}`;
+      }
+
       const doc = {
         payment: p._id,
         type: isRefund ? 'refund' : 'payout',
@@ -75,7 +108,7 @@ async function createMissingSettlements(rates) {
         status: 'due',
         eventAt: p.updatedAt || p.createdAt || new Date(),
       };
-      // Nothing to send when no amount was ever recorded
+      if (note) doc.note = note;
       if (gross <= 0) {
         doc.status = 'paid';
         doc.note = 'No amount on record';
@@ -85,8 +118,10 @@ async function createMissingSettlements(rates) {
 
     try {
       await Settlement.insertMany(docs, { ordered: false });
+      for (const id of usedCredits) {
+        await User.updateOne({ _id: id, feeCredits: { $gt: 0 } }, { $inc: { feeCredits: -1, feeCreditsUsed: 1 } });
+      }
     } catch (err) {
-      // Another admin loaded the page at the same moment and created some of these first
       if (!isDuplicateError(err)) throw err;
     }
     if (rows.length < BATCH) return;

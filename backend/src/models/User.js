@@ -31,6 +31,13 @@ const userSchema = new mongoose.Schema(
 
     role: { type: String, enum: ['student', 'admin'], default: 'student' },
     isBanned: { type: Boolean, default: false },
+        // Referrals
+    referralCode: { type: String, trim: true, uppercase: true },
+    referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    referrerRewarded: { type: Boolean, default: false },
+    feeCredits: { type: Number, default: 0 },
+    feeCreditsUsed: { type: Number, default: 0 },
+    referralsRewarded: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
@@ -42,5 +49,6 @@ userSchema.pre('save', function (next) {
 });
 // One phone number per account. Accounts with no number are ignored, so many can stay empty.
 userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $gt: '' } } });
+userSchema.index({ referralCode: 1 }, { unique: true, partialFilterExpression: { referralCode: { $type: 'string' } } });
 
 module.exports = mongoose.model('User', userSchema);

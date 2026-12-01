@@ -2,6 +2,7 @@ const Listing = require('../models/Listing');
 const paymentStore = require('./paymentStore');
 const { notify } = require('./notify');
 const { sweepOffers } = require('./offers');
+const { onDealCompleted } = require('./referrals');
 
 // Releases the held payment, marks the listing sold, and tells both people.
 // Same steps as the old manual confirm, used by the QR handover.
@@ -63,6 +64,7 @@ async function releaseAndComplete(listingId, buyerId) {
     body: `Rate the seller for "${listing.title}".`,
     link,
   });
+    onDealCompleted([buyerId, listing.seller]).catch(() => {});
 
   return { ok: true, listing, amount: held.amount };
 }

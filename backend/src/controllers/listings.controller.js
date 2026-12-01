@@ -11,6 +11,8 @@ const { parsePrice, getAgreementInfo, sweepOffers } = require('../utils/offers')
 const { notifyPriceDrop } = require('../utils/favorites');
 const { maybeRunExpirySweep } = require('../utils/listingExpiry');
 const { getHandoverSettings } = require('../utils/handoverSettings');
+const { recordView } = require('../utils/listingViews');
+const { onDealCompleted } = require('../utils/referrals');
 
 const SELLER_PUBLIC_FIELDS =
   'fullName trustScore verificationPath completedSales profilePicture ratingAverage ratingCount';
@@ -217,6 +219,11 @@ async function getListingById(req, res) {
       const sellerId = ref && ref._id ? String(ref._id) : String(ref);
       const allowed = req.user && (req.user.role === 'admin' || String(req.user._id) === sellerId);
       if (!allowed) return res.status(404).json({ error: 'Listing not found' });
+    }
+
+    if (listing.status === 'active') {
+      const ref = listing.seller;
+      recordView(listing._id, ref && ref._id ? ref._id : ref, req);
     }
 
     res.json(listing);
@@ -520,6 +527,7 @@ async function confirmMeetup(req, res) {
       body: `Rate the seller for "${listing.title}".`,
       link: `/listings/${listing._id}`,
     });
+        onDealCompleted([req.user._id, listing.seller]).catch(() => {});
 
     res.json(await loadListingForViewer(listing._id, req.user));
   } catch (err) {

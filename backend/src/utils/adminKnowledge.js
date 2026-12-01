@@ -98,6 +98,18 @@ const ADMIN_KNOWLEDGE = [
     keywords: ['handover', 'handovers', 'qr', 'qr code', 'scan', 'scans', 'handover expiry', 'failed scans'],
     answer: `The Handovers page shows how QR confirmations are going: codes shown, successful scans, failed scans by reason (expired, wrong person, wrong code, already used, payment not held), and comments from both buyer and seller. You can change the QR expiry (2 to 60 minutes), turn the 6-digit code fallback on or off, and choose whether new payments must use the QR. Payments made before the feature launched keep the old confirm button. If a payment stays held because nobody scanned, follow up with both sides before releasing it from Payments.`,
   },
+    {
+    id: 'a-referrals',
+    title: 'Referral rewards',
+    keywords: ['referral', 'referrals', 'referral rewards', 'fee credit', 'fee credits', 'invite'],
+    answer: `The Referrals page shows how many friends were invited, how many first deals completed, fee credits outstanding and used, and the top referrers. You can switch the programme off, set the fee discount (10 to 100 percent) and the maximum credits per person. A new friend gets one credit at signup, and the referrer gets one when that friend's first deal completes. A credit cuts the fee on that person's next sale. Watch for people inviting many accounts: check the referral list and the Users page, and keep the cap low.`,
+  },
+  {
+    id: 'a-listing-stats',
+    title: 'Listing stats',
+    keywords: ['listing stats', 'views', 'listing views', 'no views', 'viewed no offers'],
+    answer: `The Listing stats page shows views, saves and offers for live listings. Use "Viewed, no offers" to find listings that may be overpriced, and "No views" to find ones that need better titles or photos. Views count each person once a day and ignore the seller and admins.`,
+  },
 ];
 
 function normalize(s) {

@@ -257,6 +257,24 @@ const KNOWLEDGE = [
     keywords: ['admin', 'admins', 'who is the admin', 'who runs safeswap', 'who manages', 'moderator', 'moderators', 'who approves', 'who reviews'],
     answer: `SafeSwap is run by a small team of admins. They approve new accounts, review phone listings and reports, and handle complaints and payment problems. For safety, admin names are not shared, and an admin will never ask for your password or M-Pesa PIN. To reach the team, use WhatsApp 0741 891 787, call or SMS 0743 360 423, email safeswap.support@gmail.com, or the complaint form on the Support page.`,
   },
+    {
+    id: 'referral',
+    title: 'Invite a friend and earn a fee discount',
+    keywords: ['referral', 'refer', 'invite', 'invite a friend', 'referral code', 'promo code', 'fee discount', 'discount code', 'reward', 'rewards'],
+    answer: `Invite a friend and you both get a discount on the SafeSwap service fee. Open Profile, then Sales, and find the Invite friends card to see your code and share link. Your friend enters your code when signing up and gets a fee discount on their next sale. You get the same discount after their first deal is completed. The discount applies to the service fee that is taken from a seller's payout, so buyers do not pay a fee anyway. There is a limit to how many discounts one person can collect.`,
+  },
+  {
+    id: 'lowdata',
+    title: 'Low-data mode',
+    keywords: ['low data', 'low-data', 'data saver', 'save data', 'bundles', 'bundle', 'data bundle', 'slow internet', 'images too big', 'use less data'],
+    answer: `Turn on Low-data mode at the bottom of any page (Footer) or in Profile, Edit profile. It loads smaller pictures, shows fewer listings at a time with a Show more button, and compresses the photos you upload so they use less of your bundles. It also turns on automatically if your phone's data saver is on.`,
+  },
+  {
+    id: 'language',
+    title: 'Changing language',
+    keywords: ['swahili', 'kiswahili', 'language', 'change language', 'english', 'lugha'],
+    answer: `Tap the SW or EN button at the top of the screen to switch between English and Kiswahili. You can also choose the language at the bottom of any page. The main screens are translated, and the assistant replies in Kiswahili when Kiswahili is selected.`,
+  },
 ];
 
 function normalize(s) {

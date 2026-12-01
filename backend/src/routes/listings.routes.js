@@ -5,9 +5,11 @@ const optionalAuth = require('../middleware/optionalAuth.middleware');
 const upload = require('../middleware/upload.middleware');
 const listingsCtrl = require('../controllers/listings.controller');
 const safeZonesCtrl = require('../controllers/safeZones.controller');
+const statsCtrl = require('../controllers/listingStats.controller');
 
 router.get('/', optionalAuth, listingsCtrl.getListings);
 router.get('/mine', authMiddleware, listingsCtrl.getMyListings);
+router.get('/mine/stats', authMiddleware, statsCtrl.myStats);
 router.get('/safe-zones', safeZonesCtrl.getPublicZones);
 router.get('/:id', optionalAuth, listingsCtrl.getListingById);
 

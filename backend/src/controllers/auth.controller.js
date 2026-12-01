@@ -7,6 +7,7 @@ const cloudinary = require('../config/cloudinary');
 const { normalizeKenyanPhone } = require('../utils/phone');
 const { generateOtp, storeOtp, verifyOtp, sendOtpEmail, isUniversityEmail } = require('../utils/otp');
 const { notifyAdmins } = require('../utils/notify');
+const { getReferralSettings } = require('../utils/referralSettings');
 
 const PHONE_ERROR = 'Enter a valid Kenyan phone number, e.g. 0712 345 678';
 const PHONE_TAKEN = 'This phone number is already registered to another account';
@@ -132,6 +133,19 @@ async function signup(req, res) {
         status = 409;
       }
     }
+        // Optional referral code from a friend
+    let referrer = null;
+    const refCode = String(req.body.referralCode || '').trim().toUpperCase();
+    if (!error && refCode && !existing) {
+      const rs = await getReferralSettings();
+      if (rs.enabled) {
+        referrer = await User.findOne({ referralCode: refCode }).select('_id isBanned');
+        if (!referrer || referrer.isBanned) {
+          error = 'That referral code is not valid. Check it or leave it empty.';
+          status = 400;
+        }
+      }
+    }
 
     if (error) {
       await discardUpload(req.file);
@@ -169,6 +183,8 @@ async function signup(req, res) {
         phone,
         profilePicture: req.file ? req.file.path : undefined,
         verificationPath,
+                referredBy: referrer ? referrer._id : undefined,
+        feeCredits: referrer ? 1 : 0,
       });
       accountSaved = true;
     }

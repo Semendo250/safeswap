@@ -178,6 +178,7 @@ exports.chat = async (req, res) => {
   const isAdmin = !!req.user && req.user.role === 'admin';
   const loggedIn = !!req.user;
   const history = sanitizeHistory(req.body?.history);
+    const lang = req.body?.lang === 'sw' ? 'sw' : 'en';
 
   // Statistics: admin-mode messages are never logged
   const track = (info) => {
@@ -209,7 +210,7 @@ exports.chat = async (req, res) => {
   }
 
   try {
-    const aiMessage = isAdmin ? redact(message) : message;
+    const aiMessage = (isAdmin ? redact(message) : message) + (lang === 'sw' ? '\n(Jibu kwa Kiswahili sanifu.)' : '');
     const aiHistory = isAdmin ? history.map((m) => ({ ...m, text: redact(m.text) })) : history;
     const aiReply = await askGemini(aiMessage, aiHistory, isAdmin);
     if (aiReply) {

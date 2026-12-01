@@ -20,6 +20,8 @@ const receipts = require('../controllers/adminReceipts.controller');
 const verifyAdmin = require('../controllers/adminVerification.controller');
 const handoverAdmin = require('../controllers/adminHandover.controller');
 const assistantAdmin = require('../controllers/adminAssistant.controller');
+const listingStats = require('../controllers/listingStats.controller');
+const referralAdmin = require('../controllers/adminReferrals.controller');
 router.use(authMiddleware, adminMiddleware); // every admin route requires admin role
 
 router.get('/overview', ctrl.getOverview);
@@ -116,4 +118,9 @@ router.get('/handovers/settings', handoverAdmin.getSettings);
 router.patch('/handovers/settings', handoverAdmin.updateSettings);
 router.get('/handovers/stats', handoverAdmin.getStats);
 router.get('/handovers', handoverAdmin.list);
+router.get('/listing-stats', listingStats.adminStats);
+router.get('/referrals/settings', referralAdmin.getSettings);
+router.patch('/referrals/settings', referralAdmin.updateSettings);
+router.get('/referrals/stats', referralAdmin.getStats);
+router.get('/referrals', referralAdmin.list);
 module.exports = router;
