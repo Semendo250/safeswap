@@ -119,6 +119,7 @@ router.patch('/handovers/settings', handoverAdmin.updateSettings);
 router.get('/handovers/stats', handoverAdmin.getStats);
 router.get('/handovers', handoverAdmin.list);
 router.get('/listing-stats', listingStats.adminStats);
+router.get('/listings/stats', listingStats.adminStats);
 router.get('/referrals/settings', referralAdmin.getSettings);
 router.patch('/referrals/settings', referralAdmin.updateSettings);
 router.get('/referrals/stats', referralAdmin.getStats);
