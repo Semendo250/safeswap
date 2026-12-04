@@ -182,7 +182,6 @@ const CHAT_CSS = `
 // listingId / receiverId can be passed in (the two-pane Messages page does that);
 // otherwise they come from the address, as before. `embedded` means it sits inside
 // another page's pane instead of covering the whole screen.
-const { t } = useT();
 export default function Chat({
   listingId: listingIdProp,
   receiverId: receiverIdProp,
@@ -193,6 +192,7 @@ export default function Chat({
 }) {
   const routeParams = useParams();
   const listingId = listingIdProp || routeParams.listingId;
+    const { t } = useT();
   const { user, loading: authLoading } = useContext(AuthContext);
   const location = useLocation();
   const [messages, setMessages] = useState([]);
