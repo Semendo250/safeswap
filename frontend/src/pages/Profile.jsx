@@ -1,6 +1,7 @@
 import { useState, useEffect, useContext, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useT } from '../i18n/LanguageContext';
 import { getMyListings } from '../api/listings.api';
 import { updateProfile } from '../api/auth.api';
 import BackButton from '../components/BackButton';
@@ -20,6 +21,7 @@ const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 
 export default function Profile() {
   const { user, updateUser, loading: authLoading } = useContext(AuthContext);
+  const { t } = useT();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('sales');
@@ -52,14 +54,15 @@ export default function Profile() {
       if (newPreview) URL.revokeObjectURL(newPreview);
     };
   }, [newPreview]);
-  // Hide the "Profile updated" message after 3 seconds
-useEffect(() => {
-  if (!saved) return;
-  const timer = setTimeout(() => setSaved(false), 3000);
-  return () => clearTimeout(timer);
-}, [saved]);
 
-    async function handlePick(e) {
+  // Hide the "Profile updated" message after 3 seconds
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 3000);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
+  async function handlePick(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -186,33 +189,33 @@ useEffect(() => {
                 style={{ display: 'none' }}
               />
               <button
-  type="button"
-  onClick={() => fileRef.current?.click()}
-  aria-label={currentAvatarSrc ? 'Change photo' : 'Add photo'}
-  style={{
-    position: 'absolute',
-    right: '1px',
-    bottom: '1px',
-    width: '26px',
-    height: '26px',
-    minWidth: 0,
-    minHeight: 0,
-    boxSizing: 'border-box',
-    padding: 0,
-    borderRadius: '50%',
-    background: 'var(--color-primary)',
-    border: '2px solid var(--color-card)',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '12px',
-    lineHeight: 1,
-    cursor: 'pointer',
-  }}
->
-  ✏️
-</button>
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                aria-label={currentAvatarSrc ? 'Change photo' : 'Add photo'}
+                style={{
+                  position: 'absolute',
+                  right: '1px',
+                  bottom: '1px',
+                  width: '26px',
+                  height: '26px',
+                  minWidth: 0,
+                  minHeight: 0,
+                  boxSizing: 'border-box',
+                  padding: 0,
+                  borderRadius: '50%',
+                  background: 'var(--color-primary)',
+                  border: '2px solid var(--color-card)',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '12px',
+                  lineHeight: 1,
+                  cursor: 'pointer',
+                }}
+              >
+                ✏️
+              </button>
             </>
           )}
         </div>
@@ -225,7 +228,7 @@ useEffect(() => {
         {user?.phone && (
           <span style={{ color: 'var(--color-muted)', fontSize: '13px' }}>📞 {formatPhone(user.phone)}</span>
         )}
-                {user?.studentRegNo && (
+        {user?.studentRegNo && (
           <span style={{ color: 'var(--color-muted)', fontSize: '13px' }}>🎓 {user.studentRegNo}</span>
         )}
         <div style={{ display: 'flex', gap: '6px', marginTop: '6px', justifyContent: 'center' }}>
@@ -240,26 +243,26 @@ useEffect(() => {
 
       <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
         <button type="button" style={tabStyle(tab === 'sales')} onClick={() => setTab('sales')}>
-          Sales
+          {t('Sales')}
         </button>
         <button type="button" style={tabStyle(tab === 'edit')} onClick={() => setTab('edit')}>
-          Edit profile
+          {t('Edit profile')}
         </button>
       </div>
 
       {tab === 'sales' && (
         <div style={{ marginTop: '20px' }}>
-          <h3 style={{ fontSize: '16px' }}>Sales</h3>
-                    <ReferralCard />
-                    <SellerStats />
+          <h3 style={{ fontSize: '16px' }}>{t('Sales')}</h3>
+          <ReferralCard />
+          <SellerStats />
 
           {loading && <SkList count={3} card={false} photo={48} />}
 
           {!loading && listings.length === 0 && (
             <div style={{ padding: '16px 0' }}>
-              <p style={{ color: 'var(--color-muted)' }}>You haven't made any listings yet.</p>
+              <p style={{ color: 'var(--color-muted)' }}>{t("You haven't made any listings yet.")}</p>
               <Link to="/create-listing" className="nav-pill" style={{ marginTop: '8px', display: 'inline-block' }}>
-                Click to start
+                {t('Click to start')}
               </Link>
             </div>
           )}
@@ -267,17 +270,17 @@ useEffect(() => {
           {!loading && listings.length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
               <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius)', padding: '10px' }}>
-                <p style={{ margin: 0, fontSize: '12px', color: 'var(--color-muted)' }}>Successful sales</p>
+                <p style={{ margin: 0, fontSize: '12px', color: 'var(--color-muted)' }}>{t('Successful sales')}</p>
                 <p style={{ margin: '2px 0 0', fontSize: '20px', fontWeight: 700 }}>{sold.length}</p>
               </div>
               <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius)', padding: '10px' }}>
-                <p style={{ margin: 0, fontSize: '12px', color: 'var(--color-muted)' }}>Pending listings</p>
+                <p style={{ margin: 0, fontSize: '12px', color: 'var(--color-muted)' }}>{t('Pending listings')}</p>
                 <p style={{ margin: '2px 0 0', fontSize: '20px', fontWeight: 700 }}>{pending.length}</p>
               </div>
             </div>
           )}
 
-                    {listings.map((l) => (
+          {listings.map((l) => (
             <div key={l._id} className="divider-row">
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Link to={`/listings/${l._id}`} style={{ fontWeight: 600, color: 'inherit' }}>
@@ -286,7 +289,7 @@ useEffect(() => {
                 <p style={{ margin: '2px 0 0', fontSize: '13px', color: 'var(--color-muted)' }}>
                   KES {Number(l.price).toLocaleString()} &middot; {statusText(l)}
                 </p>
-                                {(l.status === 'active' || l.status === 'under_review') && (
+                {(l.status === 'active' || l.status === 'under_review') && (
                   <FeePreview category={l.category} amount={l.price} compact />
                 )}
                 <ListingManager
@@ -303,7 +306,7 @@ useEffect(() => {
       {tab === 'edit' && (
         <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '20px' }}>
           <div>
-            <label style={labelStyle} htmlFor="edit-phone">Phone number</label>
+            <label style={labelStyle} htmlFor="edit-phone">{t('Phone number')}</label>
             <input
               id="edit-phone"
               type="tel"
@@ -316,7 +319,7 @@ useEffect(() => {
           </div>
 
           <div>
-            <label style={labelStyle} htmlFor="edit-location">Where you live</label>
+            <label style={labelStyle} htmlFor="edit-location">{t('Where you live')}</label>
             <input
               id="edit-location"
               placeholder="e.g. Maseno town, Kisumu"
@@ -329,8 +332,9 @@ useEffect(() => {
               Logged-in buyers can see your phone number and location on your listings.
             </p>
           </div>
-                    <div>
-            <label style={labelStyle} htmlFor="edit-reg">Registration number (optional)</label>
+
+          <div>
+            <label style={labelStyle} htmlFor="edit-reg">{t('Registration number (optional)')}</label>
             <input
               id="edit-reg"
               placeholder="e.g. SC211/0000/2020"
@@ -343,13 +347,14 @@ useEffect(() => {
               Only admins can see this. Leave it empty to remove it.
             </p>
           </div>
-                    <Preferences />
+
+          <Preferences />
 
           {saveError && <p style={{ color: 'var(--color-warning)', margin: 0 }}>{saveError}</p>}
-          {saved && <p style={{ color: 'var(--color-success)', margin: 0 }}>Profile updated succesfully</p>}
+          {saved && <p style={{ color: 'var(--color-success)', margin: 0 }}>{t('Profile updated successfully')}</p>}
 
           <button type="submit" disabled={saving}>
-            {saving ? 'Saving...' : 'Save changes'}
+            {saving ? t('Saving...') : t('Save changes')}
           </button>
         </form>
       )}

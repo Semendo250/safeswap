@@ -1,6 +1,7 @@
 import { useState, useEffect, useContext } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useT } from '../i18n/LanguageContext';
 import { getListingById, setMeetup, confirmMeetup } from '../api/listings.api';
 import { initiateStkPush, getPaymentStatus, getMyPaymentForListing, cancelPayment } from '../api/payments.api';
 import TrustBadge from '../components/TrustBadge';
@@ -70,11 +71,12 @@ export default function ListingDetail() {
   const { id } = useParams();
   const { user, token } = useContext(AuthContext);
   const navigate = useNavigate();
+  const { t } = useT();
   const lowData = useLowData();
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-    const [handoverInfo, setHandoverInfo] = useState(null);
+  const [handoverInfo, setHandoverInfo] = useState(null);
 
   const [phone, setPhone] = useState('');
   const [checkoutId, setCheckoutId] = useState(null);
@@ -158,8 +160,8 @@ export default function ListingDetail() {
   // One-second clock for the "cancel in Ns" countdown
   useEffect(() => {
     if (paymentStatus !== 'pending') return;
-    const t = setInterval(() => setNowTick(Date.now()), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, [paymentStatus]);
 
   // While the preview is open: lock page scroll, and Esc / arrow keys work
@@ -188,7 +190,7 @@ export default function ListingDetail() {
     return (
       <div style={{ padding: '1rem' }}>
         <BackButton />
-        <p style={{ color: 'var(--color-muted)' }}>This listing isn't available.</p>
+        <p style={{ color: 'var(--color-muted)' }}>{t("This listing isn't available.")}</p>
       </div>
     );
   }
@@ -228,9 +230,9 @@ export default function ListingDetail() {
   // Shown to logged-out visitors who try to pick a meetup point or pay
   const loginNoticeEl = (
     <p role="alert" style={{ color: 'var(--color-warning)', fontSize: '13px', margin: '8px 0 0' }}>
-      Please log in to complete request.{' '}
+      {t('Please log in to complete request.')}{' '}
       <Link to="/login" state={{ from: `/listings/${listing._id}` }} style={{ fontWeight: 600 }}>
-        Log in
+        {t('Log in')}
       </Link>
     </p>
   );
@@ -244,7 +246,7 @@ export default function ListingDetail() {
   function showNext() {
     setViewerIndex((i) => (i + 1) % photoCount);
   }
-    function reloadListing() {
+  function reloadListing() {
     getListingById(id)
       .then((res) => setListing(res.data))
       .catch(() => {});
@@ -542,15 +544,15 @@ export default function ListingDetail() {
             }}
           >
             {isOwnListing
-              ? "Waiting for approval. Only you can see this listing until an admin approves it. We'll notify you once it's live."
-              : 'This listing is waiting for approval and is visible to admins only.'}
+              ? t("Waiting for approval. Only you can see this listing until an admin approves it. We'll notify you once it's live.")
+              : t('This listing is waiting for approval and is visible to admins only.')}
           </p>
         )}
 
         {agreed ? (
           <div style={{ margin: '12px 0' }}>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-success)', fontWeight: 600 }}>
-              Agreed price for you
+              {t('Agreed price for you')}
             </p>
             <p style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 600 }}>
               <span style={{ textDecoration: 'line-through', color: 'var(--color-muted)', marginRight: '8px' }}>
@@ -559,7 +561,7 @@ export default function ListingDetail() {
               KES {Number(agreed.amount).toLocaleString()}
             </p>
             <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--color-muted)' }}>
-              Pay before {new Date(agreed.expiresAt).toLocaleString()}
+              {t('Pay before {date}', { date: new Date(agreed.expiresAt).toLocaleString() })}
             </p>
           </div>
         ) : (
@@ -587,12 +589,12 @@ export default function ListingDetail() {
         {listing.status === 'unavailable' && !isOwnListing && (
           <p style={{ fontWeight: 600, color: 'var(--color-warning)' }}>
             {listing.unavailableReason === 'sold_elsewhere'
-              ? 'The seller sold this item elsewhere.'
-              : 'This item is no longer available.'}
+              ? t('The seller sold this item elsewhere.')
+              : t('This item is no longer available.')}
           </p>
         )}
         {listing.status === 'expired' && !isOwnListing && (
-          <p style={{ fontWeight: 600, color: 'var(--color-warning)' }}>This listing has expired.</p>
+          <p style={{ fontWeight: 600, color: 'var(--color-warning)' }}>{t('This listing has expired.')}</p>
         )}
 
         {isOwnListing && (
@@ -627,14 +629,14 @@ export default function ListingDetail() {
         {!isOwnListing && !isAdmin && listing.status !== 'removed' && (
           <p style={{ margin: '0 0 8px', fontSize: 13 }}>
             <Link to={`/report/${listing._id}`} style={{ color: 'var(--color-muted)' }}>
-              Report this listing
+              {t('Report this listing')}
             </Link>
           </p>
         )}
 
         {listing.category === 'phone' && (
           <p style={{ fontSize: '13px' }}>
-            IMEI status: <strong>{listing.imeiStatus}</strong>
+            {t('IMEI status:')} <strong>{listing.imeiStatus}</strong>
           </p>
         )}
 
@@ -676,13 +678,13 @@ export default function ListingDetail() {
                 <span className="ld-login-line">
                   <Icon name="lock" />
                   <span>
-                    <Link to="/login">Log in</Link> to see the seller's phone number
+                    <Link to="/login">{t('Log in')}</Link> {t("to see the seller's phone number")}
                   </span>
                 </span>
               </div>
             ))}
         </div>
-                {user && !isAdmin && (
+        {user && !isAdmin && (
           <HandoverPanel listingId={listing._id} onStatus={setHandoverInfo} onCompleted={reloadListing} />
         )}
 
@@ -690,7 +692,7 @@ export default function ListingDetail() {
           <>
             <button type="button" className="ld-msg-btn" onClick={handleMessageSeller}>
               <Icon name="chat" />
-              Message seller
+              {t('Message seller')}
             </button>
 
             <div className="ld-card ld-meetup">
@@ -700,7 +702,7 @@ export default function ListingDetail() {
                 </span>
                 <div>
                   <p className="ld-pay-title">Meet at a safe zone</p>
-                  <p className="ld-pay-sub">Choose a public spot on campus</p>
+                  <p className="ld-pay-sub">{t('Choose a public spot on campus')}</p>
                 </div>
               </div>
 
@@ -713,14 +715,14 @@ export default function ListingDetail() {
               />
               {loginNotice === 'meetup' && !user && loginNoticeEl}
 
-                            {listing.meetupSafeZone && !listing.meetupConfirmed && !(handoverInfo && handoverInfo.role && !handoverInfo.manualConfirmAllowed) && (
+              {listing.meetupSafeZone && !listing.meetupConfirmed && !(handoverInfo && handoverInfo.role && !handoverInfo.manualConfirmAllowed) && (
                 <>
                   <button type="button" className="ld-confirm-btn" onClick={handleConfirmMeetup}>
                     <Icon name="check" />
-                    Confirm meetup happened
+                    {t('Confirm meetup happened')}
                   </button>
                   <p className="ld-hint">
-                    Only the buyer confirms, after the handover. This releases the payment to the seller.
+                    {t('Only the buyer confirms, after the handover. This releases the payment to the seller.')}
                   </p>
                 </>
               )}
@@ -733,14 +735,14 @@ export default function ListingDetail() {
                     <Icon name="phone" size={20} />
                   </span>
                   <div>
-                    <p className="ld-pay-title">Pay with M-Pesa</p>
-                    <p className="ld-pay-sub">Held safely until you confirm</p>
+                    <p className="ld-pay-title">{t('Pay with M-Pesa')}</p>
+                    <p className="ld-pay-sub">{t('Held safely until you confirm')}</p>
                   </div>
                 </div>
               </div>
 
               <label className="ld-label" htmlFor="ld-pay-phone">
-                Phone to pay from
+                {t('Phone to pay from')}
               </label>
               <div className="ld-input-wrap">
                 <Icon name="phone" />
@@ -771,14 +773,14 @@ export default function ListingDetail() {
               >
                 <Icon name={isHeld ? 'check' : 'lock'} />
                 {isHeld
-                  ? 'Paid · held by SafeSwap'
+                  ? t('Paid · held by SafeSwap')
                   : isPending
-                  ? 'Waiting for your PIN...'
+                  ? t('Waiting for your PIN...')
                   : paying
-                  ? 'Sending STK push...'
+                  ? t('Sending STK push...')
                   : paymentStatus === 'failed'
-                  ? 'Try again'
-                  : 'Pay now'}
+                  ? t('Try again')
+                  : t('Pay now')}
               </button>
 
               {loginNotice === 'pay' && !user && loginNoticeEl}
@@ -812,7 +814,7 @@ export default function ListingDetail() {
                     </span>
                     <div>
                       <p className="ld-success-title">
-                        Payment received
+                        {t('Payment received')}
                         {paidInfo && paidInfo.amount ? `: KES ${Number(paidInfo.amount).toLocaleString()}` : ''}
                       </p>
                       <p className="ld-success-sub">
@@ -845,7 +847,7 @@ export default function ListingDetail() {
 
               <p className="ld-safe">
                 <Icon name="shield" size={15} />
-                <span>Your money is held by SafeSwap and only released when you confirm the handover.</span>
+                <span>{t('Your money is held by SafeSwap and only released when you confirm the handover.')}</span>
               </p>
             </form>
           </>
@@ -853,7 +855,7 @@ export default function ListingDetail() {
 
         {listing.status === 'sold' && (
           <>
-            <p style={{ marginTop: '16px', fontWeight: 600, color: 'var(--color-success)' }}>This item has been sold.</p>
+            <p style={{ marginTop: '16px', fontWeight: 600, color: 'var(--color-success)' }}>{t('This item has been sold.')}</p>
             {user && !isOwnListing && !isAdmin && <ReviewBox listingId={listing._id} />}
           </>
         )}

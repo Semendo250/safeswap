@@ -1,12 +1,15 @@
 import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useT } from '../i18n/LanguageContext';
 import BackButton from '../components/BackButton';
 import ListingCard from '../components/ListingCard';
 import { getFavorites } from '../api/favorites.api';
 import { SkGrid } from '../components/Skeleton';
+
 export default function Saved() {
   const { user, loading: authLoading } = useContext(AuthContext);
+  const { t } = useT();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -38,7 +41,7 @@ export default function Saved() {
       <BackButton />
       <h2 style={{ margin: '14px 0 4px', textAlign: 'left' }}>Saved items</h2>
       <p style={{ margin: '0 0 18px', fontSize: 14, color: 'var(--color-muted)' }}>
-        You get a notification if the price of a saved item drops.
+        {t('You get a notification if the price of a saved item drops.')}
       </p>
 
       {authLoading || (user && loading) ? (
@@ -55,9 +58,9 @@ export default function Saved() {
       ) : items.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '32px 16px', border: '1px dashed var(--color-border)', borderRadius: 12 }}>
           <p style={{ margin: '0 0 12px', fontSize: 14, color: 'var(--color-muted)' }}>
-            Tap the heart on a listing to save it here.
+            {t('Tap the heart on a listing to save it here.')}
           </p>
-          <Link to="/browse">Browse listings</Link>
+          <Link to="/browse">{t('Browse listings')}</Link>
         </div>
       ) : (
         <div className="lc-grid">

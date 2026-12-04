@@ -1,9 +1,11 @@
 import { useState, useRef } from 'react';
 import ChatTicks from './ChatTicks';
+import { useT } from '../i18n/LanguageContext';
 
 // The bubble look (colours, tail, time and ticks inside the bubble) comes from the
 // .wa-* rules in Chat.jsx. Long-press or right-click opens the delete menu.
 export default function ChatBubble({ message, isOwn, onDelete, tail = false }) {
+  const { t } = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   // useRef, not a plain variable, so the long-press timer can always be cancelled
   const pressTimer = useRef(null);
@@ -40,7 +42,7 @@ export default function ChatBubble({ message, isOwn, onDelete, tail = false }) {
         onTouchEnd={cancelPress}
         onTouchMove={cancelPress}
       >
-        <span className="wa-text">{isDeleted ? '🚫 This message was deleted' : message.content}</span>
+                <span className="wa-text">{isDeleted ? `🚫 ${t('This message was deleted')}` : message.content}</span>
         <span className="wa-meta">
           {time}
           {isOwn && !isDeleted && (
@@ -58,17 +60,17 @@ export default function ChatBubble({ message, isOwn, onDelete, tail = false }) {
       {menuOpen && !isDeleted && (
         <div style={s.overlay} onClick={() => setMenuOpen(false)}>
           <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
-            <p style={s.sheetTitle}>Delete message?</p>
+                        <p style={s.sheetTitle}>{t('Delete message?')}</p>
             <button style={s.deleteForMe} onClick={() => handleDelete(false)}>
-              🗑️ Delete for me
+              🗑️ {t('Delete for me')}
             </button>
             {isOwn && (
               <button style={s.deleteForAll} onClick={() => handleDelete(true)}>
-                🗑️ Delete for everyone
+                🗑️ {t('Delete for everyone')}
               </button>
             )}
             <button style={s.cancel} onClick={() => setMenuOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </div>

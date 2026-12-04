@@ -1,4 +1,6 @@
+import { useT } from '../i18n/LanguageContext';
 export default function TrustBadge({ score, icon = false }) {
+  const { t } = useT();
   const value = score ?? 50;
   const tone = value >= 70 ? 'success' : value >= 40 ? 'gold' : 'warning';
   const colors = {
@@ -37,7 +39,7 @@ export default function TrustBadge({ score, icon = false }) {
           <path d="m9 12 2 2 4-4" />
         </svg>
       )}
-      Trust {value}/100
+            {t('Trust')} {value}/100
     </span>
   );
 }

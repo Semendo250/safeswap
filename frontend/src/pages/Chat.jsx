@@ -12,6 +12,7 @@ import Avatar from '../components/Avatar';
 import { createOffer, acceptOffer, declineOffer, counterOffer } from '../api/offers.api';
 import { blockUser, unblockUser, getBlockStatus } from '../api/blocks.api';
 import { SkList } from '../components/Skeleton';
+import { useT } from '../i18n/LanguageContext';
 // Height of the navbar, so the full-screen (phone) chat starts right below it
 const NAVBAR_HEIGHT = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -181,6 +182,7 @@ const CHAT_CSS = `
 // listingId / receiverId can be passed in (the two-pane Messages page does that);
 // otherwise they come from the address, as before. `embedded` means it sits inside
 // another page's pane instead of covering the whole screen.
+const { t } = useT();
 export default function Chat({
   listingId: listingIdProp,
   receiverId: receiverIdProp,
@@ -766,7 +768,7 @@ export default function Chat({
             )}
             {sheet && (
               <OfferSheet
-                title={sheet.mode === 'counter' ? 'Counter offer' : 'Make an offer'}
+                title={sheet.mode === 'counter' ? t('Counter offer') : t('Make an offer')}
                 askingPrice={listingPrice}
                 initial={sheet.mode === 'counter' ? sheet.offer.amount : null}
                 onSubmit={submitOffer}

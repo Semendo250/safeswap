@@ -1,4 +1,7 @@
+import { useT } from '../i18n/LanguageContext';
+
 export default function CategoryTabs({ value, onChange }) {
+  const { t } = useT();
   const tabs = [
     { key: 'phone', label: 'Phones' },
     { key: 'general', label: 'Other' },
@@ -13,7 +16,7 @@ export default function CategoryTabs({ value, onChange }) {
           className={`tab ${value === tab.key ? 'active' : ''}`}
           onClick={() => onChange(tab.key)}
         >
-          {tab.label}
+          {t(tab.label)}
         </button>
       ))}
     </div>

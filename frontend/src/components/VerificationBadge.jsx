@@ -1,4 +1,6 @@
+import { useT } from '../i18n/LanguageContext';
 export default function VerificationBadge({ verificationPath, icon = false }) {
+  const { t } = useT();
   const isPrimary = verificationPath === 'university_email';
 
   return (
@@ -33,7 +35,7 @@ export default function VerificationBadge({ verificationPath, icon = false }) {
           <path d="m9 12 2 2 4-4" />
         </svg>
       )}
-      {isPrimary ? 'University verified' : 'Fallback verified'}
+            {isPrimary ? t('University verified') : t('Fallback verified')}
     </span>
   );
 }

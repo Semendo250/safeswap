@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { getConversations } from '../api/chat.api';
+import { useT } from '../i18n/LanguageContext';
 import Avatar from '../components/Avatar';
 import ChatTicks from '../components/ChatTicks';
 import Chat from './Chat';
@@ -25,6 +26,7 @@ function previewOf(c) {
 }
 
 function EmptyPane() {
+  const { t } = useT();
   return (
     <div className="ib-empty-pane">
       <div className="ib-empty-icon">
@@ -42,7 +44,7 @@ function EmptyPane() {
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
       </div>
-      <h3>SafeSwap Messages</h3>
+      <h3>{t('SafeSwap Messages')}</h3>
       <p>
         Pick a conversation to read and reply. Pay through SafeSwap and meet at a safe zone, so your money stays
         protected until the handover.
@@ -56,6 +58,7 @@ export default function Inbox() {
   const params = useParams();
   const location = useLocation();
   const [searchParams] = useSearchParams();
+  const { t } = useT();
 
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -116,8 +119,8 @@ export default function Inbox() {
   const visible = conversations.filter((c) => {
     if (filter === 'unread' && unreadOf(c) === 0) return false;
     if (!q) return true;
-    return [c.otherUser.fullName, c.listingTitle, c.lastMessage].some((t) =>
-      String(t || '').toLowerCase().includes(q)
+    return [c.otherUser.fullName, c.listingTitle, c.lastMessage].some((field) =>
+      String(field || '').toLowerCase().includes(q)
     );
   });
   const selConv = isDesktop ? conversations.find(isSel) : null;
@@ -223,7 +226,7 @@ export default function Inbox() {
       <div className="ib-left">
         <div className="ib-head">
           <div className="ib-head-top">
-            <h2 className="ib-title">Messages</h2>
+            <h2 className="ib-title">{t('Messages')}</h2>
             {conversations.length > 0 && <span className="ib-count">{conversations.length}</span>}
           </div>
           <div className="ib-search">
@@ -243,7 +246,7 @@ export default function Inbox() {
             </svg>
             <input
               type="search"
-              placeholder="Search name, item or message"
+              placeholder={t('Search name, item or message')}
               value={query}
               maxLength={60}
               onChange={(e) => setQuery(e.target.value)}
@@ -255,14 +258,14 @@ export default function Inbox() {
               className={filter === 'all' ? 'ib-chip active' : 'ib-chip'}
               onClick={() => setFilter('all')}
             >
-              All
+              {t('All')}
             </button>
             <button
               type="button"
               className={filter === 'unread' ? 'ib-chip active' : 'ib-chip'}
               onClick={() => setFilter('unread')}
             >
-              Unread
+              {t('Unread')}
               {unreadChats > 0 && <span className="ib-chip-n">{unreadChats}</span>}
             </button>
           </div>
@@ -279,15 +282,15 @@ export default function Inbox() {
             <div className="ib-note">
               <p style={{ margin: '0 0 10px' }}>{error}</p>
               <button type="button" onClick={load}>
-                Try again
+                {t('Try again')}
               </button>
             </div>
           )}
 
           {!loading && !error && conversations.length === 0 && (
             <div className="ib-note">
-              <strong>No messages yet</strong>
-              Visit a listing and message the seller to start a conversation.
+              <strong>{t('No messages yet')}</strong>
+              {t('Visit a listing and message the seller to start a conversation.')}
               <div style={{ marginTop: 10 }}>
                 <Link to="/browse">Browse listings</Link>
               </div>
@@ -296,7 +299,7 @@ export default function Inbox() {
 
           {conversations.length > 0 && visible.length === 0 && (
             <p className="ib-note">
-              {filter === 'unread' && !q ? 'No unread conversations.' : 'No conversations match your search.'}
+              {filter === 'unread' && !q ? t('No unread conversations.') : t('No conversations match your search.')}
             </p>
           )}
 

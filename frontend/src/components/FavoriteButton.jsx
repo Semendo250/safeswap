@@ -2,8 +2,9 @@ import { useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { addFavorite, removeFavorite } from '../api/favorites.api';
-
+import { useT } from '../i18n/LanguageContext';
 export default function FavoriteButton({ listingId, initial = false, variant = 'icon', onChange }) {
+  const { t } = useT();
   const { user } = useContext(AuthContext);
   const navigate = useNavigate();
   const [saved, setSaved] = useState(!!initial);
@@ -30,7 +31,7 @@ export default function FavoriteButton({ listingId, initial = false, variant = '
       if (onChange) onChange(next);
     } catch (err) {
       setSaved(!next);
-      alert(err.response?.data?.error || 'Could not update your saved items');
+            alert(err.response?.data?.error || t('Could not update your saved items'));
     } finally {
       setBusy(false);
     }
@@ -53,7 +54,7 @@ export default function FavoriteButton({ listingId, initial = false, variant = '
           color: saved ? 'var(--color-warning)' : 'var(--color-ink)',
         }}
       >
-        {saved ? '♥ Saved' : '♡ Save'}
+                {saved ? `♥ ${t('Saved')}` : `♡ ${t('Save')}`}
       </button>
     );
   }
@@ -62,7 +63,7 @@ export default function FavoriteButton({ listingId, initial = false, variant = '
     <button
       type="button"
       onClick={toggle}
-      aria-label={saved ? 'Remove from saved' : 'Save listing'}
+            aria-label={saved ? t('Remove from saved') : t('Save listing')}
       style={{
         minWidth: 0,
         width: 36,

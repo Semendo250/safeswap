@@ -1,4 +1,5 @@
 import { getPasswordChecks } from '../utils/password';
+import { useT } from '../i18n/LanguageContext';
 
 const RULES = [
   { key: 'length', label: 'At least 8 characters' },
@@ -9,6 +10,7 @@ const RULES = [
 ];
 
 export default function PasswordRequirements({ password }) {
+  const { t } = useT();
   const checks = getPasswordChecks(password);
 
   return (
@@ -27,7 +29,7 @@ export default function PasswordRequirements({ password }) {
             }}
           >
             <span>{met ? '✓' : '·'}</span>
-            {rule.label}
+            {t(rule.label)}
           </li>
         );
       })}

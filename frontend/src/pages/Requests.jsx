@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getRequests, getMyRequests, createRequest } from '../api/requests.api';
+import { useT } from '../i18n/LanguageContext';
 import { SkList } from '../components/Skeleton';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -14,8 +15,8 @@ function errorText(err) {
 function useDebounced(value, delay = 400) {
   const [v, setV] = useState(value);
   useEffect(() => {
-    const t = setTimeout(() => setV(value), delay);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setV(value), delay);
+    return () => clearTimeout(timer);
   }, [value, delay]);
   return v;
 }
@@ -85,6 +86,7 @@ function RequestCard({ r }) {
 }
 
 export default function Requests() {
+  const { t } = useT();
   const [view, setView] = useState('open');
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
@@ -199,17 +201,17 @@ export default function Requests() {
       <div className="rq-head">
         <h1>Requests</h1>
         <button type="button" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? 'Cancel' : 'Post a request'}
+          {showForm ? 'Cancel' : t('Post a request')}
         </button>
       </div>
-      <p className="rq-sub">Tell Maseno students what you are looking for. Sellers who have it will offer you a listing.</p>
+      <p className="rq-sub">{t('Tell Maseno students what you are looking for. Sellers who have it will offer you a listing.')}</p>
 
       {notice && <p className="rq-notice">{notice}</p>}
 
       {showForm && (
         <form className="rq-form auth-form" onSubmit={submit}>
           <div className="auth-field">
-            <label className="auth-label">What are you looking for?</label>
+            <label className="auth-label">{t('What are you looking for?')}</label>
             <input
               type="text"
               placeholder="e.g. Used HP laptop, Samsung A14, scientific calculator"
@@ -221,14 +223,14 @@ export default function Requests() {
           </div>
           <div className="rq-row">
             <div className="auth-field">
-              <label className="auth-label">Category</label>
+              <label className="auth-label">{t('Category')}</label>
               <select value={formCategory} onChange={(e) => setFormCategory(e.target.value)}>
                 <option value="phone">Phone</option>
                 <option value="general">Other item</option>
               </select>
             </div>
             <div className="auth-field">
-              <label className="auth-label">Your budget (KES)</label>
+              <label className="auth-label">{t('Your budget (KES)')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -242,7 +244,7 @@ export default function Requests() {
             </div>
           </div>
           <div className="auth-field">
-            <label className="auth-label">Details (optional)</label>
+            <label className="auth-label">{t('Details (optional)')}</label>
             <textarea
               rows={3}
               maxLength={500}
@@ -253,7 +255,7 @@ export default function Requests() {
           </div>
           {formError && <p className="auth-error">{formError}</p>}
           <button type="submit" disabled={submitting || title.trim().length < 3 || !budget}>
-            {submitting ? 'Posting...' : 'Post request'}
+            {submitting ? t('Posting...') : t('Post request')}
           </button>
         </form>
       )}
@@ -267,10 +269,10 @@ export default function Requests() {
             setPage(1);
           }}
         >
-          Open requests
+          {t('Open requests')}
         </button>
         <button type="button" className={view === 'mine' ? 'tab active' : 'tab'} onClick={() => setView('mine')}>
-          My requests
+          {t('My requests')}
         </button>
       </div>
 
@@ -337,13 +339,13 @@ export default function Requests() {
       {view === 'open' && data.pages > 1 && (
         <div className="rq-pager">
           <button type="button" className="btn-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Previous
+            {t('Previous')}
           </button>
           <span>
             Page {page} of {data.pages}
           </span>
           <button type="button" className="btn-outline" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>
-            Next
+            {t('Next')}
           </button>
         </div>
       )}

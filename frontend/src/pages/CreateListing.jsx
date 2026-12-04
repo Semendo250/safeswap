@@ -5,6 +5,7 @@ import { createListing } from '../api/listings.api';
 import BackButton from '../components/BackButton';
 import FeePreview from '../components/FeePreview';
 import { compressImage, getLowData, PRESET } from '../utils/lowData';
+import { useT } from '../i18n/LanguageContext';
 
 const cardStyle = {
   background: 'var(--color-card)',
@@ -68,6 +69,7 @@ function UploadBox({ icon, mainText, subText, filesSummary, onClick }) {
 }
 
 export default function CreateListing() {
+  const { t } = useT();
   const navigate = useNavigate();
   const [category, setCategory] = useState('general');
   const [title, setTitle] = useState('');
@@ -89,11 +91,11 @@ export default function CreateListing() {
     setError('');
 
     if (category === 'phone' && (!imei || !proofPhoto)) {
-      setError('IMEI and a proof photo are required for phone listings');
+      setError(t('IMEI and a proof photo are required for phone listings'));
       return;
     }
     if (photos.length === 0) {
-      setError('At least one photo is required');
+      setError(t('At least one photo is required'));
       return;
     }
 
@@ -118,7 +120,7 @@ export default function CreateListing() {
         navigate(`/listings/${res.data._id}`);
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to create listing');
+      setError(err.response?.data?.error || t('Failed to create listing'));
     } finally {
       setSubmitting(false);
     }
@@ -151,19 +153,19 @@ export default function CreateListing() {
           >
             <span style={{ fontSize: '34px' }}>&#9203;</span>
           </div>
-          <h2 style={{ fontSize: '20px', margin: '0 0 10px' }}>Submitted for review</h2>
+          <h2 style={{ fontSize: '20px', margin: '0 0 10px' }}>{t('Submitted for review')}</h2>
           <p style={{ color: 'var(--color-muted)', maxWidth: '340px', lineHeight: 1.5, margin: 0 }}>
             {reviewInfo.flagged
-              ? 'This device was flagged, so an admin will check it carefully before it can go live. '
-              : 'Phone listings are checked by an admin before they go live. '}
-            You will get a notification as soon as it is approved. Until then, only you can see it.
+              ? t('This device was flagged, so an admin will check it carefully before it can go live. ')
+              : t('Phone listings are checked by an admin before they go live. ')}
+            {t('You will get a notification as soon as it is approved. Until then, only you can see it.')}
           </p>
           <div style={{ display: 'flex', gap: '10px', marginTop: '20px', flexWrap: 'wrap', justifyContent: 'center' }}>
             <button type="button" onClick={() => navigate(`/listings/${reviewInfo.id}`)}>
-              View my listing
+              {t('View my listing')}
             </button>
             <button type="button" className="btn-outline" onClick={() => navigate('/browse')}>
-              Browse listings
+              {t('Browse listings')}
             </button>
           </div>
         </div>
@@ -174,7 +176,7 @@ export default function CreateListing() {
   return (
     <div style={{ maxWidth: '640px', margin: '0 auto', padding: '16px', boxSizing: 'border-box' }}>
       <BackButton />
-      <h1 style={{ fontSize: 26, margin: '0 0 16px' }}>Create listing</h1>
+      <h1 style={{ fontSize: 26, margin: '0 0 16px' }}>{t('Create listing')}</h1>
 
       <div style={{ marginBottom: 18 }}>
         <CategoryTabs value={category} onChange={setCategory} />
@@ -182,12 +184,12 @@ export default function CreateListing() {
 
       <form onSubmit={handleSubmit}>
         <div style={cardStyle}>
-          <div style={sectionLabelStyle}>📝 Item details</div>
+          <div style={sectionLabelStyle}>📝 {t('Item details')}</div>
 
           <div style={{ marginBottom: 12 }}>
-            <div style={fieldLabelStyle}>🏷️ Title</div>
+            <div style={fieldLabelStyle}>🏷️ {t('Title')}</div>
             <input
-              placeholder="Title including name of your item"
+              placeholder={t('Title including name of your item')}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
@@ -196,20 +198,20 @@ export default function CreateListing() {
           </div>
 
           <div style={{ marginBottom: 12 }}>
-            <div style={fieldLabelStyle}>💬 Description</div>
+            <div style={fieldLabelStyle}>💬 {t('Description')}</div>
             <textarea
-              placeholder="Tell us more about your item — condition, accessories, reason for selling"
+              placeholder={t('Tell us more about your item — condition, accessories, reason for selling')}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               style={{ width: '100%', minHeight: 70 }}
             />
           </div>
 
-                    <div>
-            <div style={fieldLabelStyle}>💵 Price (KES)</div>
+          <div>
+            <div style={fieldLabelStyle}>💵 {t('Price (KES)')}</div>
             <input
               type="number"
-              placeholder="e.g. 12000"
+              placeholder={t('e.g. 12000')}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               required
@@ -221,12 +223,12 @@ export default function CreateListing() {
 
         {category === 'phone' && (
           <div style={cardStyle}>
-            <div style={sectionLabelStyle}>🔒 Verification</div>
+            <div style={sectionLabelStyle}>🔒 {t('Verification')}</div>
 
             <div style={{ marginBottom: 12 }}>
-              <div style={fieldLabelStyle}>🔢 IMEI (15 digits)</div>
+              <div style={fieldLabelStyle}>🔢 {t('IMEI (15 digits)')}</div>
               <input
-                placeholder="Dial *#06# to find it"
+                placeholder={t('Dial *#06# to find it')}
                 value={imei}
                 onChange={(e) => setImei(e.target.value)}
                 maxLength={15}
@@ -250,11 +252,10 @@ export default function CreateListing() {
             >
               <div style={{ fontSize: 18, flexShrink: 0 }}>ℹ️</div>
               <div>
-                One photo showing your phone's IMEI screen together with your National ID, School ID, or
-                School Temporary ID — both clearly visible in the same shot.
+                {t("One photo showing your phone's IMEI screen together with your National ID, School ID, or School Temporary ID — both clearly visible in the same shot.")}
                 <br />
                 <br />
-                To find your IMEI: dial{' '}
+                {t('To find your IMEI: dial')}{' '}
                 <code
                   style={{
                     background: 'color-mix(in srgb, var(--color-primary) 10%, transparent)',
@@ -265,25 +266,26 @@ export default function CreateListing() {
                 >
                   *#06#
                 </code>{' '}
-                and photograph the screen next to your ID.
+                {t('and photograph the screen next to your ID.')}
               </div>
             </div>
 
             <div>
-              <div style={fieldLabelStyle}>📸 Proof photo</div>
+              <div style={fieldLabelStyle}>📸 {t('Proof photo')}</div>
               <input
                 ref={proofInputRef}
                 type="file"
                 accept="image/*"
-                                onChange={async (e) => {
+                onChange={async (e) => {
                   const f = e.target.files[0];
                   setProofPhoto(f ? await compressImage(f, PRESET.proof()) : null);
                 }}
+                style={{ display: 'none' }}
               />
               <UploadBox
                 icon="⬆️"
-                mainText="Tap to upload proof photo"
-                subText={proofPhoto ? proofPhoto.name : 'IMEI screen + ID, one shot'}
+                mainText={t('Tap to upload proof photo')}
+                subText={proofPhoto ? proofPhoto.name : t('IMEI screen + ID, one shot')}
                 onClick={() => proofInputRef.current?.click()}
               />
             </div>
@@ -291,27 +293,28 @@ export default function CreateListing() {
         )}
 
         <div style={cardStyle}>
-          <div style={sectionLabelStyle}>🖼️ Item photos</div>
+          <div style={sectionLabelStyle}>🖼️ {t('Item photos')}</div>
           <div>
-            <div style={fieldLabelStyle}>Up to 5 photos</div>
+            <div style={fieldLabelStyle}>{t('Up to 5 photos')}</div>
             <input
               ref={photosInputRef}
               type="file"
               accept="image/*"
               multiple
-                            onChange={async (e) => {
+              onChange={async (e) => {
                 const files = Array.from(e.target.files).slice(0, 5);
                 const low = getLowData();
                 setPhotos(await Promise.all(files.map((f) => compressImage(f, PRESET.photo(low)))));
               }}
+              style={{ display: 'none' }}
             />
             <UploadBox
               icon="🖼️"
-              mainText="Tap to add photos"
+              mainText={t('Tap to add photos')}
               subText={
                 photos.length > 0
-                  ? `${photos.length} photo${photos.length === 1 ? '' : 's'} selected`
-                  : 'Clear photos sell faster'
+                  ? t(photos.length === 1 ? '{n} photo selected' : '{n} photos selected', { n: photos.length })
+                  : t('Clear photos sell faster')
               }
               onClick={() => photosInputRef.current?.click()}
             />
@@ -320,7 +323,7 @@ export default function CreateListing() {
 
         {category === 'phone' && (
           <p style={{ fontSize: 13, color: 'var(--color-muted)', lineHeight: 1.5, margin: '0 0 12px' }}>
-            Phone listings are checked by an admin before they go live. You will be notified when yours is approved.
+            {t('Phone listings are checked by an admin before they go live. You will be notified when yours is approved.')}
           </p>
         )}
 
@@ -340,11 +343,11 @@ export default function CreateListing() {
         >
           {category === 'phone'
             ? submitting
-              ? 'Submitting...'
-              : 'Submit for review'
+              ? t('Submitting...')
+              : t('Submit for review')
             : submitting
-            ? 'Publishing...'
-            : 'Publish listing'}
+            ? t('Publishing...')
+            : t('Publish listing')}
         </button>
       </form>
     </div>

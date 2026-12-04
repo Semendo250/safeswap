@@ -8,15 +8,19 @@ import {
   confirmHandover,
   commentHandover,
 } from '../api/handover.api';
+import { useT } from '../i18n/LanguageContext';
 
-function errMsg(err) {
-  return !err.response ? 'Network error. Check your connection.' : err.response.data?.error || 'Something went wrong';
+function errMsg(err, t) {
+  return !err.response
+    ? t('Network error. Check your connection and try again.')
+    : err.response.data?.error || t('Something went wrong. Please try again.');
 }
 
 const money = (n) => `KES ${Number(n || 0).toLocaleString()}`;
 
 // ---------- camera scanner ----------
 function Scanner({ onResult, onError }) {
+  const { t } = useT();
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
 
@@ -54,7 +58,7 @@ function Scanner({ onResult, onError }) {
         };
         tick();
       } catch (e) {
-        onError('Could not open the camera. Allow camera access, or type the 6-digit code instead.');
+        onError(t('Could not open the camera. Allow camera access, or type the 6-digit code instead.'));
       }
     }
     start();
@@ -62,7 +66,7 @@ function Scanner({ onResult, onError }) {
     return () => {
       stopped = true;
       cancelAnimationFrame(raf);
-      if (stream) stream.getTracks().forEach((t) => t.stop());
+      if (stream) stream.getTracks().forEach((tr) => tr.stop());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -78,6 +82,7 @@ function Scanner({ onResult, onError }) {
 
 // ---------- comment box ----------
 function CommentBox({ completed, onSaved }) {
+  const { t } = useT();
   const [mood, setMood] = useState(completed.myMood || '');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -87,7 +92,7 @@ function CommentBox({ completed, onSaved }) {
   async function submit(e) {
     e.preventDefault();
     if (!mood) {
-      setError('Choose how the handover went');
+      setError(t('Choose how the handover went'));
       return;
     }
     setBusy(true);
@@ -97,7 +102,7 @@ function CommentBox({ completed, onSaved }) {
       setSaved(true);
       onSaved();
     } catch (err) {
-      setError(errMsg(err));
+      setError(errMsg(err, t));
     } finally {
       setBusy(false);
     }
@@ -106,39 +111,41 @@ function CommentBox({ completed, onSaved }) {
   if (saved) {
     return (
       <p className="hv-sub" style={{ marginTop: 10 }}>
-        Thanks, your comment was saved{completed.myMood ? ` (${completed.myMood === 'good' ? 'went well' : 'there was a problem'})` : ''}.
+        {t('Thanks, your comment was saved')}
+        {completed.myMood ? ` (${completed.myMood === 'good' ? t('👍 Went well') : t('👎 There was a problem')})` : ''}.
       </p>
     );
   }
 
   return (
     <form onSubmit={submit} style={{ marginTop: 12 }}>
-      <p className="hv-title" style={{ fontSize: 14 }}>How did the handover go? (optional)</p>
+      <p className="hv-title" style={{ fontSize: 14 }}>{t('How did the handover go? (optional)')}</p>
       <div className="hv-moods">
         <button type="button" className={mood === 'good' ? 'hv-mood on' : 'hv-mood'} onClick={() => setMood('good')}>
-          👍 Went well
+          {t('👍 Went well')}
         </button>
         <button type="button" className={mood === 'bad' ? 'hv-mood on bad' : 'hv-mood'} onClick={() => setMood('bad')}>
-          👎 There was a problem
+          {t('👎 There was a problem')}
         </button>
       </div>
       <textarea
         rows={2}
         maxLength={300}
-        placeholder="Add a short comment (optional)"
+        placeholder={t('Add a short comment (optional)')}
         value={text}
         onChange={(e) => setText(e.target.value)}
         style={{ margin: '8px 0' }}
       />
       {error && <p className="hv-error">{error}</p>}
       <button type="submit" disabled={busy}>
-        {busy ? 'Saving...' : 'Send comment'}
+        {busy ? t('Sending...') : t('Send comment')}
       </button>
     </form>
   );
 }
 
 export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
+  const { t } = useT();
   const [info, setInfo] = useState(null);
   const [qr, setQr] = useState(null); // seller: { payload, code, expiresAt }
   const [left, setLeft] = useState(0);
@@ -174,8 +181,8 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
   // While waiting for the other person, check for the result every few seconds
   useEffect(() => {
     if (!info || !info.role || info.completed) return undefined;
-    const t = setInterval(load, 4000);
-    return () => clearInterval(t);
+    const timer = setInterval(load, 4000);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info && info.role, info && !!info.completed, qr, mode]);
 
@@ -188,8 +195,8 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
       if (s === 0) setQr(null);
     };
     tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
   }, [qr]);
 
   async function showQr() {
@@ -199,7 +206,7 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
       const res = await createHandoverQr(listingId);
       setQr(res.data);
     } catch (err) {
-      setError(errMsg(err));
+      setError(errMsg(err, t));
     } finally {
       setBusy(false);
     }
@@ -213,7 +220,7 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
       setPreview(res.data);
       setMode('confirm');
     } catch (err) {
-      setError(errMsg(err));
+      setError(errMsg(err, t));
       setMode('idle');
     } finally {
       setBusy(false);
@@ -231,7 +238,7 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
       await load();
       if (onCompleted) onCompleted();
     } catch (err) {
-      setError(errMsg(err));
+      setError(errMsg(err, t));
       setMode('idle');
     } finally {
       setBusy(false);
@@ -272,17 +279,17 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
         button.hv-ghost:hover { background: var(--color-surface); color: var(--color-ink); }
       `}</style>
 
-      <p className="hv-title">Handover</p>
+      <p className="hv-title">{t('Handover')}</p>
 
       {info.completed ? (
         <>
-          <p className="hv-done" style={{ marginTop: 8 }}>Handover completed. The payment was released and the deal is done.</p>
+          <p className="hv-done" style={{ marginTop: 8 }}>{t('Handover completed. The payment was released and the deal is done.')}</p>
           <CommentBox completed={info.completed} onSaved={load} />
         </>
       ) : info.role === 'seller' ? (
         <>
           <p className="hv-sub">
-            When the buyer has the item and is happy, show them this code. They scan it to release your payment.
+            {t('When the buyer has the item and is happy, show them this code. They scan it to release your payment.')}
           </p>
           {qr ? (
             <div className="hv-qrbox">
@@ -291,42 +298,41 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
               </div>
               {qr.code && (
                 <>
-                  <span className="hv-sub">Or the buyer can type this code:</span>
+                  <span className="hv-sub">{t('Or the buyer can type this code:')}</span>
                   <span className="hv-code">{qr.code}</span>
                 </>
               )}
-              <span className="hv-timer">Expires in {mm}:{ss}</span>
+              <span className="hv-timer">{t('Expires in {time}', { time: `${mm}:${ss}` })}</span>
               <button type="button" className="hv-ghost" onClick={() => setQr(null)} style={{ minWidth: 0 }}>
-                Hide code
+                {t('Hide code')}
               </button>
             </div>
           ) : (
             <button type="button" className="hv-full" onClick={showQr} disabled={busy}>
-              {busy ? 'Please wait...' : 'Show handover QR'}
+              {busy ? t('Please wait...') : t('Show handover QR')}
             </button>
           )}
           <p className="hv-warn">
-            Only show this after the buyer has the item. Never send this code or a picture of it to anyone.
+            {t('Only show this after the buyer has the item. Never send this code or a picture of it to anyone.')}
           </p>
         </>
       ) : (
         <>
           <p className="hv-sub">
-            After you have the item and are happy with it, ask the seller to show their QR code, then scan it here. This
-            releases your payment to the seller.
+            {t('After you have the item and are happy with it, ask the seller to show their QR code, then scan it here. This releases your payment to the seller.')}
           </p>
 
           {mode === 'idle' && (
             <>
               <button type="button" className="hv-full" onClick={() => { setError(''); setMode('scan'); }}>
-                Scan to confirm
+                {t('Scan to confirm')}
               </button>
               {info.codeFallback && (
                 <div className="hv-row">
                   <input
                     inputMode="numeric"
                     maxLength={6}
-                    placeholder="6-digit code"
+                    placeholder={t('6-digit code')}
                     value={code}
                     onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
                   />
@@ -336,7 +342,7 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
                     disabled={busy || code.length !== 6}
                     onClick={() => doScan({ listingId, code })}
                   >
-                    Use code
+                    {t('Use code')}
                   </button>
                 </div>
               )}
@@ -353,7 +359,7 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
                 }}
               />
               <button type="button" className="hv-full hv-ghost" onClick={() => setMode('idle')}>
-                Cancel
+                {t('Cancel')}
               </button>
             </>
           )}
@@ -361,15 +367,15 @@ export default function HandoverPanel({ listingId, onStatus, onCompleted }) {
           {mode === 'confirm' && preview && (
             <div style={{ marginTop: 12 }}>
               <p className="hv-title" style={{ fontSize: 16 }}>
-                Release {money(preview.amount)} to {preview.sellerName}?
+                {t('Release {amount} to {name}?', { amount: money(preview.amount), name: preview.sellerName })}
               </p>
-              <p className="hv-sub">Item: {preview.listingTitle}</p>
-              <p className="hv-warn">Only continue if you have the item in your hands and are happy with it. This cannot be undone.</p>
+              <p className="hv-sub">{t('Item: {title}', { title: preview.listingTitle })}</p>
+              <p className="hv-warn">{t('Only continue if you have the item in your hands and are happy with it. This cannot be undone.')}</p>
               <button type="button" className="hv-full" onClick={doConfirm} disabled={busy}>
-                {busy ? 'Releasing...' : `Yes, I have the item. Release ${money(preview.amount)}`}
+                {busy ? t('Releasing...') : t('Yes, I have the item. Release {amount}', { amount: money(preview.amount) })}
               </button>
               <button type="button" className="hv-full hv-ghost" onClick={() => { setMode('idle'); setPreview(null); }} disabled={busy}>
-                Cancel
+                {t('Cancel')}
               </button>
             </div>
           )}

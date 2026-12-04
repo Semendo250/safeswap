@@ -4,12 +4,13 @@ import { AuthContext } from '../context/AuthContext';
 import { getRequestById, respondToRequest, setRequestStatus, repostRequest } from '../api/requests.api';
 import { getMyListings } from '../api/listings.api';
 import { Sk, SkLines } from '../components/Skeleton';
+import { useT } from '../i18n/LanguageContext';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function errorText(err) {
-  if (!err || !err.response) return 'Network error. Check your connection and try again.';
-  return (err.response.data && err.response.data.error) || 'Something went wrong. Please try again.';
+function errorText(err, t) {
+  if (!err || !err.response) return t('Network error. Check your connection and try again.');
+  return (err.response.data && err.response.data.error) || t('Something went wrong. Please try again.');
 }
 
 function daysLeft(value) {
@@ -58,6 +59,7 @@ function Avatar({ person, size = 36 }) {
 }
 
 export default function RequestDetail() {
+  const { t } = useT();
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const { user } = useContext(AuthContext);
@@ -95,7 +97,7 @@ export default function RequestDetail() {
       .catch((err) => {
         if (!cancelled) {
           setR(null);
-          setError(err.response && err.response.status === 404 ? 'This request is no longer available.' : errorText(err));
+          setError(err.response && err.response.status === 404 ? t('This request is no longer available.') : errorText(err, t));
         }
       })
       .finally(() => {
@@ -104,13 +106,14 @@ export default function RequestDetail() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, reloadKey]);
 
   // The success message clears itself after a few seconds
   useEffect(() => {
     if (!notice) return undefined;
-    const t = setTimeout(() => setNotice(''), 6000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setNotice(''), 6000);
+    return () => clearTimeout(timer);
   }, [notice]);
 
   const canRespond = !!r && !r.mine && !isAdmin && r.status === 'open' && !r.expired;
@@ -159,10 +162,10 @@ export default function RequestDetail() {
         description: rDescription.trim(),
       });
       setShowRepost(false);
-      setNotice('Your request is live again.');
+      setNotice(t('Your request is live again.'));
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setRepostError(errorText(err));
+      setRepostError(errorText(err, t));
     } finally {
       setReposting(false);
     }
@@ -177,32 +180,32 @@ export default function RequestDetail() {
       await respondToRequest(id, { listingId, note: note.trim() });
       setNote('');
       setListingId('');
-      setNotice('Your offer was sent. The buyer will contact you through chat if interested.');
+      setNotice(t('Your offer was sent. The buyer will contact you through chat if interested.'));
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setFormError(errorText(err));
+      setFormError(errorText(err, t));
     } finally {
       setSending(false);
     }
   }
 
   async function changeStatus(status) {
-    const text = status === 'fulfilled' ? 'Mark this request as fulfilled?' : 'Close this request?';
+    const text = status === 'fulfilled' ? t('Mark this request as fulfilled?') : t('Close this request?');
     if (!window.confirm(text)) return;
     setBusy(true);
     try {
       await setRequestStatus(id, status);
-      setNotice(status === 'fulfilled' ? 'Marked as fulfilled.' : 'Request closed.');
+      setNotice(status === 'fulfilled' ? t('Marked as fulfilled.') : t('Request closed.'));
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setNotice(errorText(err));
+      setNotice(errorText(err, t));
     } finally {
       setBusy(false);
     }
   }
 
   const live = r && r.status === 'open' && !r.expired;
-  const stateLabel = r ? (r.expired ? 'Expired' : r.status.charAt(0).toUpperCase() + r.status.slice(1)) : '';
+  const stateLabel = r ? t(r.expired ? 'Expired' : r.status.charAt(0).toUpperCase() + r.status.slice(1)) : '';
   const stateBadge = live ? 'badge badge-success' : r && r.status === 'removed' ? 'badge badge-warning' : 'badge badge-muted';
   const left = r && live ? daysLeft(r.expiresAt) : 0;
   const offerCount = r && r.responses ? r.responses.length : r ? r.responseCount : 0;
@@ -338,7 +341,7 @@ export default function RequestDetail() {
       `}</style>
 
       <Link to={isAdmin ? '/admin/requests' : '/requests'} className="rqd-back">
-        <span aria-hidden="true">&larr;</span> Back to requests
+        <span aria-hidden="true">&larr;</span> {t('Back to requests')}
       </Link>
 
       {loading && !r && (
@@ -364,8 +367,8 @@ export default function RequestDetail() {
           <div className="rqd-hero">
             <div className="rqd-tags">
               <span className={stateBadge}>{stateLabel}</span>
-              <span className="badge badge-muted">{r.category === 'phone' ? 'Phone' : 'Other item'}</span>
-              {r.mine && <span className="badge badge-gold">Your request</span>}
+              <span className="badge badge-muted">{r.category === 'phone' ? t('Phones') : t('Other item')}</span>
+              {r.mine && <span className="badge badge-gold">{t('Your request')}</span>}
             </div>
 
             <h1 className="rqd-title">{r.title}</h1>
@@ -377,8 +380,10 @@ export default function RequestDetail() {
                 <div style={{ minWidth: 0 }}>
                   <div className="rqd-poster-name">{r.buyer.fullName}</div>
                   <div className="rqd-poster-sub">
-                    Trust score {r.buyer.trustScore}
-                    {r.buyer.completedSales > 0 ? ` · ${r.buyer.completedSales} sale${r.buyer.completedSales === 1 ? '' : 's'}` : ''}
+                    {t('Trust score {n}', { n: r.buyer.trustScore })}
+                    {r.buyer.completedSales > 0
+                      ? ` · ${t(r.buyer.completedSales === 1 ? '{n} sale' : '{n} sales', { n: r.buyer.completedSales })}`
+                      : ''}
                   </div>
                 </div>
               </div>
@@ -386,24 +391,24 @@ export default function RequestDetail() {
 
             <div className="rqd-stats">
               <div className="rqd-stat">
-                <span className="rqd-stat-label">Budget</span>
+                <span className="rqd-stat-label">{t('Budget')}</span>
                 <span className="rqd-stat-value money">KES {Number(r.budget).toLocaleString()}</span>
               </div>
               <div className="rqd-stat">
-                <span className="rqd-stat-label">Offers</span>
+                <span className="rqd-stat-label">{t('Offers')}</span>
                 <span className="rqd-stat-value">{r.responseCount}</span>
               </div>
               <div className="rqd-stat">
-                <span className="rqd-stat-label">{live ? 'Time left' : 'Status'}</span>
+                <span className="rqd-stat-label">{live ? t('Time left') : t('Status')}</span>
                 <span className={live && left <= 3 ? 'rqd-stat-value warn' : 'rqd-stat-value'}>
-                  {live ? `${left} day${left === 1 ? '' : 's'}` : stateLabel}
+                  {live ? t(left === 1 ? '{n} day' : '{n} days', { n: left }) : stateLabel}
                 </span>
               </div>
             </div>
 
             <div className="rqd-meta">
-              Posted {fmtDay(r.createdAt)}
-              {live ? ` · Expires ${fmtDay(r.expiresAt, false)}` : ''}
+              {t('Posted {date}', { date: fmtDay(r.createdAt) })}
+              {live ? t(' · Expires {date}', { date: fmtDay(r.expiresAt, false) }) : ''}
             </div>
 
             {r.mine && r.status === 'removed' && (
@@ -411,7 +416,7 @@ export default function RequestDetail() {
                 <div className="rqd-removed-head">
                   <span className="rqd-removed-icon" aria-hidden="true">!</span>
                   <div style={{ minWidth: 0 }}>
-                    <p className="rqd-removed-title">An admin removed this request</p>
+                    <p className="rqd-removed-title">{t('An admin removed this request')}</p>
                     {r.removedReason && <p className="rqd-removed-reason">{r.removedReason}</p>}
                   </div>
                 </div>
@@ -433,13 +438,13 @@ export default function RequestDetail() {
                         <path d="M12 20h9" />
                         <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
                       </svg>
-                      Edit and repost
+                      {t('Edit and repost')}
                     </button>
                   )
                 ) : (
                   <p className="rqd-removed-note">
-                    This request has been reposted the maximum number of times. You can post a new one from the{' '}
-                    <Link to="/requests">Requests page</Link>.
+                    {t('This request has been reposted the maximum number of times. You can post a new one from the ')}
+                    <Link to="/requests">{t('Requests page')}</Link>.
                   </p>
                 )}
               </div>
@@ -448,10 +453,10 @@ export default function RequestDetail() {
             {r.mine && live && (
               <div className="rqd-actions">
                 <button type="button" disabled={busy} onClick={() => changeStatus('fulfilled')}>
-                  Mark as fulfilled
+                  {t('Mark as fulfilled')}
                 </button>
                 <button type="button" className="btn-outline" disabled={busy} onClick={() => changeStatus('closed')}>
-                  Close request
+                  {t('Close request')}
                 </button>
               </div>
             )}
@@ -460,13 +465,13 @@ export default function RequestDetail() {
           {r.mine && r.status === 'removed' && r.canRepost && showRepost && (
             <form className="rqd-form-card auth-form" onSubmit={submitRepost}>
               <div>
-                <h3 className="rqd-form-title">Edit your request</h3>
+                <h3 className="rqd-form-title">{t('Edit your request')}</h3>
                 <p className="rqd-form-sub">
-                  Fix what the admin pointed out, then repost. Your request goes back on the board for 30 days.
+                  {t('Fix what the admin pointed out, then repost. Your request goes back on the board for 30 days.')}
                 </p>
               </div>
               <div className="auth-field">
-                <label className="auth-label">What are you looking for?</label>
+                <label className="auth-label">{t('What are you looking for?')}</label>
                 <input
                   type="text"
                   value={rTitle}
@@ -476,14 +481,14 @@ export default function RequestDetail() {
                 />
               </div>
               <div className="auth-field">
-                <label className="auth-label">Category</label>
+                <label className="auth-label">{t('Category')}</label>
                 <select value={rCategory} onChange={(e) => setRCategory(e.target.value)}>
-                  <option value="phone">Phone</option>
-                  <option value="general">Other item</option>
+                  <option value="phone">{t('Phones')}</option>
+                  <option value="general">{t('Other item')}</option>
                 </select>
               </div>
               <div className="auth-field">
-                <label className="auth-label">Your budget (KES)</label>
+                <label className="auth-label">{t('Your budget (KES)')}</label>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -495,11 +500,11 @@ export default function RequestDetail() {
                 />
               </div>
               <div className="auth-field">
-                <label className="auth-label">Details (optional)</label>
+                <label className="auth-label">{t('Details (optional)')}</label>
                 <textarea
                   rows={3}
                   maxLength={500}
-                  placeholder="No phone numbers, emails or links."
+                  placeholder={t('No phone numbers, emails or links.')}
                   value={rDescription}
                   onChange={(e) => setRDescription(e.target.value)}
                 />
@@ -507,10 +512,10 @@ export default function RequestDetail() {
               {repostError && <p className="auth-error">{repostError}</p>}
               <div className="rqd-actions rqd-actions-plain">
                 <button type="submit" disabled={reposting || rTitle.trim().length < 3 || !rBudget}>
-                  {reposting ? 'Reposting...' : 'Repost request'}
+                  {reposting ? t('Reposting...') : t('Repost request')}
                 </button>
                 <button type="button" className="btn-outline" disabled={reposting} onClick={() => setShowRepost(false)}>
-                  Cancel
+                  {t('Cancel')}
                 </button>
               </div>
             </form>
@@ -519,7 +524,7 @@ export default function RequestDetail() {
           {(r.mine || isAdmin) && (
             <>
               <div className="rqd-section">
-                <h3>Offers</h3>
+                <h3>{t('Offers')}</h3>
                 <span className={offerCount > 0 ? 'rqd-count' : 'rqd-count zero'}>{offerCount}</span>
               </div>
 
@@ -540,11 +545,11 @@ export default function RequestDetail() {
                       <path d="m21 21-4.3-4.3" />
                     </svg>
                   </div>
-                  <p className="rqd-empty-title">No offers yet</p>
+                  <p className="rqd-empty-title">{t('No offers yet')}</p>
                   <p className="rqd-empty-text">
                     {r.mine
-                      ? 'Sellers who have what you need can offer a listing. You will get a notification as soon as one does.'
-                      : 'Nobody has offered a listing for this request yet.'}
+                      ? t('Sellers who have what you need can offer a listing. You will get a notification as soon as one does.')
+                      : t('Nobody has offered a listing for this request yet.')}
                   </p>
                 </div>
               )}
@@ -557,13 +562,13 @@ export default function RequestDetail() {
                       <span className="rqd-offer-title">{x.listing.title}</span>
                       <span className="rqd-offer-price">KES {Number(x.listing.price).toLocaleString()}</span>
                       <div className="rqd-offer-seller">
-                        {x.seller ? x.seller.fullName : 'Deleted user'}
-                        {x.seller ? ` · Trust ${x.seller.trustScore}` : ''}
+                        {x.seller ? x.seller.fullName : t('Deleted user')}
+                        {x.seller ? ` · ${t('Trust {n}', { n: x.seller.trustScore })}` : ''}
                       </div>
                       {x.note && <p className="rqd-offer-note">{x.note}</p>}
                       {x.listing.status !== 'active' && (
                         <span className="badge badge-muted" style={{ marginTop: 6 }}>
-                          No longer available
+                          {t('No longer available')}
                         </span>
                       )}
                     </div>
@@ -574,7 +579,7 @@ export default function RequestDetail() {
                 ) : null
               )}
               {r.mine && (r.responses || []).length > 0 && (
-                <p className="rqd-hint">Open a listing to chat with the seller and pay safely through SafeSwap.</p>
+                <p className="rqd-hint">{t('Open a listing to chat with the seller and pay safely through SafeSwap.')}</p>
               )}
             </>
           )}
@@ -582,32 +587,33 @@ export default function RequestDetail() {
           {canRespond && (
             <>
               <div className="rqd-section">
-                <h3>I have this</h3>
+                <h3>{t('I have this')}</h3>
               </div>
               {r.responded && (
                 <div className="rqd-toast">
                   <span className="rqd-toast-dot" aria-hidden="true">
                     ✓
                   </span>
-                  <span>You already sent an offer for this request. You can offer another listing too.</span>
+                  <span>{t('You already sent an offer for this request. You can offer another listing too.')}</span>
                 </div>
               )}
               {myListings.length === 0 ? (
                 <div className="rqd-empty">
-                  <p className="rqd-empty-title">You need a live listing to offer</p>
+                  <p className="rqd-empty-title">{t('You need a live listing to offer')}</p>
                   <p className="rqd-empty-text">
-                    <Link to="/create-listing">Create a listing</Link>, then come back and offer it here.
+                    <Link to="/create-listing">{t('Create a listing')}</Link>
+                    {t(', then come back and offer it here.')}
                   </p>
                 </div>
               ) : (
                 <form className="rqd-form-card auth-form" onSubmit={sendOffer}>
                   <p className="rqd-form-sub">
-                    Pick one of your live listings that matches. The buyer will see it and can chat with you.
+                    {t('Pick one of your live listings that matches. The buyer will see it and can chat with you.')}
                   </p>
                   <div className="auth-field">
-                    <label className="auth-label">Which of your listings matches?</label>
+                    <label className="auth-label">{t('Which of your listings matches?')}</label>
                     <select value={listingId} onChange={(e) => setListingId(e.target.value)} required>
-                      <option value="">Choose one of your listings</option>
+                      <option value="">{t('Choose one of your listings')}</option>
                       {myListings.map((l) => (
                         <option key={l._id} value={l._id}>
                           {l.title} (KES {Number(l.price).toLocaleString()})
@@ -616,11 +622,11 @@ export default function RequestDetail() {
                     </select>
                   </div>
                   <div className="auth-field">
-                    <label className="auth-label">Note to the buyer (optional)</label>
+                    <label className="auth-label">{t('Note to the buyer (optional)')}</label>
                     <textarea
                       rows={3}
                       maxLength={300}
-                      placeholder="Tell them why it fits. No phone numbers or links."
+                      placeholder={t('Tell them why it fits. No phone numbers or links.')}
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                     />
@@ -631,7 +637,7 @@ export default function RequestDetail() {
                     disabled={sending || !listingId}
                     style={{ width: '100%', alignSelf: 'stretch', padding: '12px 20px', borderRadius: 10, fontSize: 14.5 }}
                   >
-                    {sending ? 'Sending...' : 'Send offer'}
+                    {sending ? t('Sending...') : t('Send offer')}
                   </button>
                 </form>
               )}

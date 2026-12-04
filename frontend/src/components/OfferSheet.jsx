@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import FeePreview from './FeePreview';
+import { useT } from '../i18n/LanguageContext';
 
 export default function OfferSheet({ title, askingPrice, initial, onSubmit, onClose, showFee = false, category }) {
+  const { t } = useT();
   const [value, setValue] = useState(initial ? String(initial) : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -10,11 +12,11 @@ export default function OfferSheet({ title, askingPrice, initial, onSubmit, onCl
     e.preventDefault();
     const amount = Number(value);
     if (!Number.isInteger(amount) || amount < 1) {
-      setError('Enter a whole number above zero');
+      setError(t('Enter a whole number above zero'));
       return;
     }
     if (amount > askingPrice) {
-      setError(`Can't be higher than the asking price (KES ${Number(askingPrice).toLocaleString()})`);
+      setError(t("Can't be higher than the asking price (KES {price})", { price: Number(askingPrice).toLocaleString() }));
       return;
     }
     setBusy(true);
@@ -28,27 +30,27 @@ export default function OfferSheet({ title, askingPrice, initial, onSubmit, onCl
     <div style={s.overlay} onClick={onClose}>
       <form style={s.sheet} onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <p style={s.title}>{title}</p>
-        <p style={s.asking}>Asking price: KES {Number(askingPrice).toLocaleString()}</p>
+        <p style={s.asking}>{t('Asking price: KES {price}', { price: Number(askingPrice).toLocaleString() })}</p>
         <input
           autoFocus
           type="number"
           inputMode="numeric"
           min="1"
           step="1"
-          placeholder="Amount in KES"
+          placeholder={t('Amount in KES')}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           style={s.input}
         />
         {error && <p style={s.error}>{error}</p>}
-                        {showFee && <FeePreview category={category} amount={value} lead="If accepted, you'll receive" />}
-        <p style={s.hint}>Agree the price here so payment matches.</p>
+        {showFee && <FeePreview category={category} amount={value} lead="If accepted, you'll receive" />}
+        <p style={s.hint}>{t('Agree the price here so payment matches.')}</p>
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" onClick={onClose} style={{ ...s.btn, ...s.cancel }}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button type="submit" disabled={busy} style={{ ...s.btn, ...s.send }}>
-            {busy ? 'Sending...' : 'Send offer'}
+            {busy ? t('Sending...') : t('Send offer')}
           </button>
         </div>
       </form>

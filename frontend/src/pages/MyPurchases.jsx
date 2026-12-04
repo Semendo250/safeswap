@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useT } from '../i18n/LanguageContext';
 import BackButton from '../components/BackButton';
 import { getMyPurchases } from '../api/payments.api';
 import { SkList } from '../components/Skeleton';
@@ -64,36 +65,50 @@ function StatusIcon({ status, size = 14 }) {
   );
 }
 
-function describe(p) {
+function describe(p, t) {
   const l = p.listing;
   if (p.status === 'pending') {
     return {
       key: 'pending',
-      label: 'Waiting for M-Pesa',
+      label: t('Waiting for M-Pesa'),
       tone: 'gold',
       next: true,
-      text: 'Enter your PIN on your phone. If it does not complete, it is marked failed after a few minutes.',
+      text: t('Enter your PIN on your phone. If it does not complete, it is marked failed after a few minutes.'),
     };
   }
   if (p.status === 'held') {
     return {
       key: 'held',
-      label: 'Paid, held by SafeSwap',
+      label: t('Paid, held by SafeSwap'),
       tone: 'teal',
       next: true,
       text:
         l && l.meetupSafeZone
-          ? `Meet at ${l.meetupSafeZone}. Open the listing and scan the seller's QR code once you have the item.`
-          : 'Open the listing, pick a safe zone and arrange the meetup. Scan the seller\'s QR code once you have the item.',
+          ? t("Meet at {zone}. Open the listing and scan the seller's QR code once you have the item.", {
+              zone: l.meetupSafeZone,
+            })
+          : t("Open the listing, pick a safe zone and arrange the meetup. Scan the seller's QR code once you have the item."),
     };
   }
   if (p.status === 'released') {
-    return { key: 'released', label: 'Completed', tone: 'success', next: false, text: 'You confirmed the handover.' };
+    return {
+      key: 'released',
+      label: t('Completed'),
+      tone: 'success',
+      next: false,
+      text: t('You confirmed the handover.'),
+    };
   }
   if (p.status === 'refunded') {
-    return { key: 'refunded', label: 'Refunded', tone: 'muted', next: false, text: 'This payment was refunded.' };
+    return {
+      key: 'refunded',
+      label: t('Refunded'),
+      tone: 'muted',
+      next: false,
+      text: t('This payment was refunded.'),
+    };
   }
-  return { key: 'failed', label: 'Did not go through', tone: 'warning', next: false, text: '' };
+  return { key: 'failed', label: t('Did not go through'), tone: 'warning', next: false, text: '' };
 }
 
 function Photo({ p }) {
@@ -106,6 +121,7 @@ function Photo({ p }) {
 
 export default function MyPurchases() {
   const { user, loading: authLoading } = useContext(AuthContext);
+  const { t } = useT();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -149,7 +165,7 @@ export default function MyPurchases() {
   const failedOpen = showFailed || (inProgress.length === 0 && history.length === 0);
 
   function renderCard(p) {
-    const d = describe(p);
+    const d = describe(p, t);
     const discount = p.askingPrice != null && p.amount != null && p.askingPrice > p.amount;
     return (
       <div key={p._id} className={`mp-card mp-tone-${d.tone}`}>
@@ -186,12 +202,12 @@ export default function MyPurchases() {
 
           {p.listing && d.next && (
             <Link className="mp-cta" to={`/listings/${p.listing._id}`}>
-              Open listing
+              {t('Open listing')}
             </Link>
           )}
           {p.listing && !d.next && (
             <Link className="mp-link" to={`/listings/${p.listing._id}`}>
-              View listing
+              {t('View listing')}
             </Link>
           )}
         </div>
@@ -330,7 +346,7 @@ export default function MyPurchases() {
 
       <BackButton />
       <h2 className="mp-title">My purchases</h2>
-      <p className="mp-sub">Every payment you have made, and what happens next.</p>
+      <p className="mp-sub">{t('Every payment you have made, and what happens next.')}</p>
 
       {authLoading || (user && loading) ? (
         <SkList count={3} photo={72} />
@@ -345,26 +361,26 @@ export default function MyPurchases() {
         <p style={{ color: 'var(--color-warning)', fontSize: 14 }}>{error}</p>
       ) : items.length === 0 ? (
         <div className="mp-empty">
-          <p>You have not paid for anything yet.</p>
+          <p>{t('You have not paid for anything yet.')}</p>
           <Link to="/browse">Browse listings</Link>
         </div>
       ) : (
         <>
           <div className="mp-stats">
             <div className="mp-stat">
-              <span className="mp-stat-label">Total paid</span>
+              <span className="mp-stat-label">{t('Total paid')}</span>
               <span className="mp-stat-value money">{fmt(totalPaid)}</span>
             </div>
             <div className="mp-stat">
-              <span className="mp-stat-label">Completed</span>
+              <span className="mp-stat-label">{t('Completed')}</span>
               <span className="mp-stat-value">{completedCount}</span>
             </div>
             <div className="mp-stat">
-              <span className="mp-stat-label">In progress</span>
+              <span className="mp-stat-label">{t('In progress')}</span>
               <span className={inProgress.length > 0 ? 'mp-stat-value gold' : 'mp-stat-value'}>{inProgress.length}</span>
             </div>
             <div className="mp-stat">
-              <span className="mp-stat-label">Failed</span>
+              <span className="mp-stat-label">{t('Failed')}</span>
               <span className={failed.length > 0 ? 'mp-stat-value warn' : 'mp-stat-value'}>{failed.length}</span>
             </div>
           </div>
@@ -372,7 +388,7 @@ export default function MyPurchases() {
           {inProgress.length > 0 && (
             <>
               <div className="mp-section">
-                <h3>In progress</h3>
+                <h3>{t('In progress')}</h3>
                 <span className="mp-count">{inProgress.length}</span>
               </div>
               {inProgress.map(renderCard)}
@@ -382,7 +398,7 @@ export default function MyPurchases() {
           {history.length > 0 && (
             <>
               <div className="mp-section">
-                <h3>History</h3>
+                <h3>{t('History')}</h3>
                 <span className="mp-count plain">{history.length}</span>
               </div>
               {history.map(renderCard)}
@@ -398,7 +414,7 @@ export default function MyPurchases() {
                 onClick={() => setShowFailed((v) => !v)}
               >
                 <span className="mp-failed-label">
-                  Failed attempts
+                  {t('Failed attempts')}
                   <span className="mp-count plain">{failed.length}</span>
                 </span>
                 <span className="mp-chev" aria-hidden="true">
@@ -424,7 +440,7 @@ export default function MyPurchases() {
                           {p.mpesaReceipt ? ` · Receipt ${p.mpesaReceipt}` : ''}
                         </span>
                       </div>
-                                            <span className="mp-row-amount">{p.amount != null ? fmt(p.amount) : '-'}</span>
+                      <span className="mp-row-amount">{p.amount != null ? fmt(p.amount) : '-'}</span>
                     </div>
                   ))}
                 </>

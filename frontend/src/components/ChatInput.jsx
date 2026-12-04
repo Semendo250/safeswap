@@ -1,9 +1,11 @@
 import { useState, useRef } from 'react';
+import { useT } from '../i18n/LanguageContext';
 
 // Pill textarea that grows up to 120px, Enter to send, Shift+Enter for a new line.
 // `onSend` may be async. If it resolves to `false` the text is kept, so a failed
 // send doesn't lose what the user typed.
 export default function ChatInput({ onSend, onTyping }) {
+  const { t } = useT();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -56,7 +58,7 @@ export default function ChatInput({ onSend, onTyping }) {
         onKeyDown={handleKeyDown}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        placeholder="Type a message"
+                placeholder={t('Type a message')}
         maxLength={1000}
         rows={1}
         style={{
@@ -66,7 +68,7 @@ export default function ChatInput({ onSend, onTyping }) {
       />
       <button
         type="submit"
-        aria-label="Send message"
+                aria-label={t('Send message')}
         disabled={!hasText || sending}
         // keeps the textarea focused so the mobile keyboard stays open
         onMouseDown={(e) => e.preventDefault()}

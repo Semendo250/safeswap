@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useT } from '../i18n/LanguageContext';
 
 const DISMISS_KEY = 'sw_install_dismissed';
 
@@ -46,6 +47,7 @@ function wasDismissed() {
 // To open it from anywhere else (for example an "Install app" link), run:
 //   window.dispatchEvent(new Event('sw-show-install'))
 export default function InstallPrompt() {
+  const { t } = useT();
   const { pathname } = useLocation();
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState(null); // 'native' (Android / desktop) or 'ios'
@@ -146,14 +148,16 @@ export default function InstallPrompt() {
         button.swi-btn.primary:hover { background: var(--color-primary-dark); color: #fff; }
       `}</style>
 
-      <div className="swi-card" role="dialog" aria-label="Install SafeSwap">
+      <div className="swi-card" role="dialog" aria-label={t('Install SafeSwap')}>
         <div className="swi-head">
           <img src="/icon-192.png" alt="" className="swi-icon" />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="swi-title">Install SafeSwap</div>
-            <div className="swi-sub">Open it like an app from your home screen, with faster loading and instant alerts.</div>
+            <div className="swi-title">{t('Install SafeSwap')}</div>
+            <div className="swi-sub">
+              {t('Open it like an app from your home screen, with faster loading and instant alerts.')}
+            </div>
           </div>
-          <button type="button" className="swi-x" onClick={dismiss} aria-label="Close">
+          <button type="button" className="swi-x" onClick={dismiss} aria-label={t('Cancel')}>
             ✕
           </button>
         </div>
@@ -161,24 +165,24 @@ export default function InstallPrompt() {
         {mode === 'ios' ? (
           <>
             <ol className="swi-steps">
-              <li>Open SafeSwap in <b>Safari</b>.</li>
-              <li>Tap the <b>Share</b> button at the bottom of the screen.</li>
-              <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
-              <li>Tap <b>Add</b>.</li>
+              <li>{t('Open SafeSwap in')} <b>Safari</b>.</li>
+              <li>{t('Tap the')} <b>{t('Share')}</b> {t('button at the bottom of the screen.')}</li>
+              <li>{t('Scroll down and tap')} <b>{t('Add to Home Screen')}</b>.</li>
+              <li>{t('Tap')} <b>{t('Add')}</b>.</li>
             </ol>
             <div className="swi-actions">
               <button type="button" className="swi-btn primary" onClick={dismiss}>
-                Got it
+                {t('Got it')}
               </button>
             </div>
           </>
         ) : (
           <div className="swi-actions">
             <button type="button" className="swi-btn ghost" onClick={dismiss}>
-              Not now
+              {t('Not now')}
             </button>
             <button type="button" className="swi-btn primary" onClick={install}>
-              Install
+              {t('Install')}
             </button>
           </div>
         )}

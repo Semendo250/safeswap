@@ -1,22 +1,26 @@
 import { useState } from 'react';
 import FeePreview from './FeePreview';
+import { useT } from '../i18n/LanguageContext';
 
 const fmt = (n) => `KES ${Number(n).toLocaleString()}`;
 
-function timeLeft(date) {
+function timeLeft(date, t) {
   const ms = new Date(date) - Date.now();
-  if (ms <= 0) return 'expired';
+  if (ms <= 0) return t('expired');
   const h = Math.floor(ms / 3600000);
-  if (h >= 1) return `${h}h left`;
-  return `${Math.max(1, Math.floor(ms / 60000))}m left`;
+  if (h >= 1) return t('{n}h left', { n: h });
+  return t('{n}m left', { n: Math.max(1, Math.floor(ms / 60000)) });
 }
 
 export default function OfferCard({ message, userId, onAccept, onDecline, onCounter, isSeller = false, category }) {
+  const { t } = useT();
   const offer = message.offer;
   const [busy, setBusy] = useState(false);
 
   const mine = String(offer.proposedBy) === String(userId);
-  const proposer = mine ? 'You offered' : `${message.sender?.fullName || 'They'} offered`;
+  const proposer = mine
+    ? t('You offered')
+    : t('{name} offered', { name: message.sender?.fullName || t('They') });
   const pending = offer.status === 'pending';
   const faded = !['pending', 'accepted', 'paid'].includes(offer.status);
   const sentByMe = String(message.sender?._id) === String(userId);
@@ -31,14 +35,15 @@ export default function OfferCard({ message, userId, onAccept, onDecline, onCoun
   }
 
   let statusLine = null;
-  if (pending && mine) statusLine = `Waiting for reply · ${timeLeft(offer.expiresAt)}`;
-  else if (pending) statusLine = `Expires: ${timeLeft(offer.expiresAt)}`;
-  else if (offer.status === 'accepted') statusLine = `Agreed: ${fmt(offer.amount)} · ${timeLeft(offer.expiresAt)} to pay`;
-  else if (offer.status === 'paid') statusLine = 'Paid';
-  else if (offer.status === 'declined') statusLine = 'Declined';
-  else if (offer.status === 'replaced') statusLine = 'Replaced';
-  else if (offer.status === 'expired') statusLine = 'Expired';
-  else if (offer.status === 'closed') statusLine = 'Item no longer available';
+  if (pending && mine) statusLine = t('Waiting for reply · {time}', { time: timeLeft(offer.expiresAt, t) });
+  else if (pending) statusLine = t('Expires: {time}', { time: timeLeft(offer.expiresAt, t) });
+  else if (offer.status === 'accepted')
+    statusLine = t('Agreed: {amount} · {time} to pay', { amount: fmt(offer.amount), time: timeLeft(offer.expiresAt, t) });
+  else if (offer.status === 'paid') statusLine = t('Paid');
+  else if (offer.status === 'declined') statusLine = t('Declined');
+  else if (offer.status === 'replaced') statusLine = t('Replaced');
+  else if (offer.status === 'expired') statusLine = t('Expired');
+  else if (offer.status === 'closed') statusLine = t('Item no longer available');
 
   const accent =
     offer.status === 'accepted' || offer.status === 'paid' ? 'var(--color-success)' : 'var(--color-ink)';
@@ -48,8 +53,8 @@ export default function OfferCard({ message, userId, onAccept, onDecline, onCoun
       <div style={{ ...s.card, opacity: faded ? 0.6 : 1 }}>
         <p style={s.label}>{proposer}</p>
         <p style={{ ...s.amount, color: accent }}>{fmt(offer.amount)}</p>
-        <p style={s.asking}>Asking {fmt(offer.askingPrice)}</p>
-                {isSeller && ['pending', 'accepted', 'paid'].includes(offer.status) && (
+        <p style={s.asking}>{t('Asking {amount}', { amount: fmt(offer.askingPrice) })}</p>
+        {isSeller && ['pending', 'accepted', 'paid'].includes(offer.status) && (
           <FeePreview
             category={category}
             amount={offer.amount}
@@ -62,13 +67,13 @@ export default function OfferCard({ message, userId, onAccept, onDecline, onCoun
         {pending && !mine && (
           <div style={s.actions}>
             <button type="button" disabled={busy} onClick={() => run(onAccept)} style={{ ...s.btn, ...s.accept }}>
-              Accept
+              {t('Accept')}
             </button>
             <button type="button" disabled={busy} onClick={() => onCounter(offer)} style={{ ...s.btn, ...s.counter }}>
-              Counter
+              {t('Counter')}
             </button>
             <button type="button" disabled={busy} onClick={() => run(onDecline)} style={{ ...s.btn, ...s.decline }}>
-              Decline
+              {t('Decline')}
             </button>
           </div>
         )}

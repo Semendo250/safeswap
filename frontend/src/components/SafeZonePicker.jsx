@@ -9,6 +9,7 @@ const FALLBACK_ZONES = ['Library entrance', 'Main gate', 'Student center', 'Host
 // `hideLabel` is optional. When true the page supplies its own heading, so the label is
 // dropped and the dropdown fills the full width.
 export default function SafeZonePicker({ value, onSelect, locked = false, onLockedTap, hideLabel = false }) {
+  const { t } = useT();
   const [zones, setZones] = useState(FALLBACK_ZONES);
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export default function SafeZonePicker({ value, onSelect, locked = false, onLock
     <div>
       {!hideLabel && (
         <label style={{ fontSize: '13px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>
-          Meet at a safe zone
+                 {t('Meet at a safe zone')}
         </label>
       )}
       <select
@@ -45,11 +46,11 @@ export default function SafeZonePicker({ value, onSelect, locked = false, onLock
             onLockedTap?.();
           }
         }}
-        aria-label="Meet at a safe zone"
+                aria-label={t('Meet at a safe zone')}
         style={hideLabel ? undefined : { maxWidth: '260px' }}
       >
         <option value="" disabled>
-          Select a meetup point
+                    {t('Select a meetup point')}
         </option>
         {options.map((zone) => (
           <option key={zone} value={zone}>

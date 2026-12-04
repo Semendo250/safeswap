@@ -2,20 +2,21 @@ import { useState, useEffect, useRef, useContext, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { onForegroundMessage, getNotificationPermission, needsHomeScreenInstall } from '../firebase';
-import { Sk } from './Skeleton';
 import {
   getNotifications,
   getUnreadCount,
   markOneRead,
   markAllRead,
 } from '../api/notifications.api';
+import { Sk } from './Skeleton';
+import { useT } from '../i18n/LanguageContext';
 
-function timeAgo(dateStr) {
+function timeAgo(dateStr, t) {
   const diff = Math.floor((Date.now() - new Date(dateStr)) / 1000);
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return `${Math.floor(diff / 86400)}d ago`;
+  if (diff < 60) return t('just now');
+  if (diff < 3600) return t('{n}m ago', { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t('{n}h ago', { n: Math.floor(diff / 3600) });
+  return t('{n}d ago', { n: Math.floor(diff / 86400) });
 }
 
 const TYPE_ICON = {
@@ -44,6 +45,7 @@ const TYPE_ICON = {
 };
 
 export default function NotificationBell() {
+  const { t } = useT();
   const { user, enablePush } = useContext(AuthContext);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -160,16 +162,15 @@ export default function NotificationBell() {
   if (perm === 'unsupported' && needsHomeScreenInstall()) {
     pushBanner = (
       <div style={bannerBox}>
-        To get notifications on iPhone, tap Share, then "Add to Home Screen", and open SafeSwap from your Home
-        Screen.
+        {t('To get notifications on iPhone, tap Share, then "Add to Home Screen", and open SafeSwap from your Home Screen.')}
       </div>
     );
   } else if (perm === 'default') {
     pushBanner = (
       <div style={{ ...bannerBox, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <span style={{ flex: 1, minWidth: 0 }}>Get alerts on this device even when SafeSwap is closed.</span>
+        <span style={{ flex: 1, minWidth: 0 }}>{t('Get alerts on this device even when SafeSwap is closed.')}</span>
         <button type="button" onClick={handleEnable} disabled={enabling} style={smallBtn}>
-          {enabling ? 'Please wait...' : 'Turn on'}
+          {enabling ? t('Please wait...') : t('Turn on')}
         </button>
       </div>
     );
@@ -178,19 +179,17 @@ export default function NotificationBell() {
     pushBanner = (
       <div style={{ ...bannerBox, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <span style={{ flex: 1, minWidth: 0 }}>
-          Notifications are allowed, but this device couldn't be registered yet. Check your connection and try again.
+          {t("Notifications are allowed, but this device couldn't be registered yet. Check your connection and try again.")}
         </span>
         <button type="button" onClick={handleEnable} disabled={enabling} style={smallBtn}>
-          {enabling ? 'Please wait...' : 'Try again'}
+          {enabling ? t('Please wait...') : t('Try again')}
         </button>
       </div>
     );
   } else if (perm === 'denied') {
     pushBanner = (
       <div style={bannerBox}>
-        Notifications are blocked for this site. In Chrome, tap the icon at the left of the address bar, then
-        Permissions, then Notifications. If you can't see it, open the ⋮ menu, then Settings, Site settings,
-        Notifications, and allow this site. Then reload the page.
+        {t("Notifications are blocked for this site. In Chrome, tap the icon at the left of the address bar, then Permissions, then Notifications. If you can't see it, open the ⋮ menu, then Settings, Site settings, Notifications, and allow this site. Then reload the page.")}
       </div>
     );
   }
@@ -214,7 +213,7 @@ export default function NotificationBell() {
       `}</style>
       <button
         onClick={toggle}
-        aria-label="Notifications"
+        aria-label={t('Notifications')}
         style={{
           position: 'relative',
           width: 36,
@@ -268,7 +267,7 @@ export default function NotificationBell() {
               borderBottom: '1px solid var(--color-border)',
             }}
           >
-            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--color-ink)' }}>Notifications</span>
+            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--color-ink)' }}>{t('Notifications')}</span>
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAll}
@@ -283,7 +282,7 @@ export default function NotificationBell() {
                   padding: 0,
                 }}
               >
-                Mark all read
+                {t('Mark all read')}
               </button>
             )}
           </div>
@@ -315,7 +314,7 @@ export default function NotificationBell() {
 
           {!loading && notifications.length === 0 && (
             <p style={{ padding: '24px 16px', textAlign: 'center', fontSize: 13, color: 'var(--color-muted)' }}>
-              No notifications yet
+              {t('No notifications yet')}
             </p>
           )}
 
@@ -348,7 +347,7 @@ export default function NotificationBell() {
                     </span>
                   )}
                   <span style={{ display: 'block', fontSize: 11, color: 'var(--color-muted)', marginTop: 3 }}>
-                    {timeAgo(n.createdAt)}
+                    {timeAgo(n.createdAt, t)}
                   </span>
                 </span>
               </button>
