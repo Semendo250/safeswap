@@ -122,12 +122,19 @@ async function notify({ userId, actorId, type, title, body, link, meta }) {
   await sendPush(userId, title, body, link, type);
 }
 
-// Same as notify, but to every admin at once.
-async function notifyAdmins({ type, title, body, link, meta, actorId }) {
+// Same as notify, but to the admins who may act on it.
+// permission: one permission name, or a list (any one is enough). With none given, every
+// admin that has a role is notified. An admin with no role is never notified.
+async function notifyAdmins({ type, title, body, link, meta, actorId, permission }) {
   const User = require('../models/User');
+  const { hasPermission } = require('./adminPermissions');
   try {
-    const admins = await User.find({ role: 'admin' }).select('_id').lean();
-    await Promise.all(admins.map((a) => notify({ userId: a._id, actorId, type, title, body, link, meta })));
+    const admins = await User.find({ role: 'admin', adminRole: { $exists: true, $ne: null } })
+      .select('_id role adminRole')
+      .lean();
+    const wanted = permission ? [].concat(permission) : null;
+    const targets = wanted ? admins.filter((a) => wanted.some((p) => hasPermission(a, p))) : admins;
+    await Promise.all(targets.map((a) => notify({ userId: a._id, actorId, type, title, body, link, meta })));
   } catch (err) {
     console.error('notifyAdmins: failed:', err.message);
   }

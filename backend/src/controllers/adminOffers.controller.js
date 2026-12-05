@@ -11,6 +11,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const isId = (v) => typeof v === 'string' && /^[a-f\d]{24}$/i.test(v);
 
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
+async function markLogFailed(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
+
 function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -194,10 +207,11 @@ async function setOfferExpiry(req, res) {
       return res.status(400).json({ error: 'Enter a whole number of hours from 1 to 168' });
     }
     const before = await getOfferHours();
-    await setOfferHours(hours);
 
+    // Record it in the activity log FIRST. If that fails, the setting is not changed.
+    let logEntry;
     try {
-      await AuditLog.create({
+      logEntry = await AuditLog.create({
         admin: req.user._id,
         adminName: req.user.fullName,
         action: 'settings.offer_expiry',
@@ -206,7 +220,15 @@ async function setOfferExpiry(req, res) {
         meta: { from: before, to: hours },
       });
     } catch (err) {
-      console.error('Audit log failed:', err.message);
+      console.error('Audit log failed, offer expiry not changed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    try {
+      await setOfferHours(hours);
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
     }
 
     res.json({ offerHours: hours });
@@ -214,5 +236,4 @@ async function setOfferExpiry(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
-
 module.exports = { getListingOffers, getOffersLog, getOfferFlags, getSettings, setOfferExpiry };

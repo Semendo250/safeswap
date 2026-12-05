@@ -33,6 +33,32 @@ async function logAction(req, action, { targetId, summary, reason } = {}) {
   }
 }
 
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
+// Writes the activity log entry and THROWS if it cannot be saved. Called BEFORE the change.
+function logActionStrict(req, action, { targetId, summary, reason } = {}) {
+  return AuditLog.create({
+    admin: req.user._id,
+    adminName: req.user.fullName,
+    action,
+    targetType: 'request',
+    targetId: targetId ? String(targetId) : undefined,
+    summary,
+    reason: reason || undefined,
+  });
+}
+
+async function markLogFailed(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
+
 function statusFilter(status, now) {
   if (status === 'open') return { status: 'open', expiresAt: { $gt: now } };
   if (status === 'expired') return { status: 'open', expiresAt: { $lte: now } };
@@ -195,23 +221,37 @@ async function removeRequest(req, res) {
     const reason = String(req.body?.reason || '').trim().slice(0, 300);
     if (reason.length < 3) return res.status(400).json({ error: 'Please give a reason' });
 
-    const r = await BuyRequest.findOneAndUpdate(
-      { _id: id, status: { $ne: 'removed' } },
-      { status: 'removed', removedReason: reason },
-      { new: true }
-    );
-    if (!r) {
+    const found = await BuyRequest.findOne({ _id: id, status: { $ne: 'removed' } });
+    if (!found) {
       const exists = await BuyRequest.exists({ _id: id });
       return res
         .status(exists ? 409 : 404)
         .json({ error: exists ? 'This request is already removed' : 'Request not found' });
     }
 
-    await logAction(req, 'request.remove', {
-      targetId: r._id,
-      summary: `Removed the request "${r.title}"`,
-      reason,
-    });
+    // Record it in the activity log FIRST. If that fails, nothing is changed.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'request.remove', {
+        targetId: found._id,
+        summary: `Removed the request "${found.title}"`,
+        reason,
+      });
+    } catch (err) {
+      console.error('Audit log failed, request not removed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    const r = await BuyRequest.findOneAndUpdate(
+      { _id: id, status: { $ne: 'removed' } },
+      { status: 'removed', removedReason: reason },
+      { new: true }
+    );
+    if (!r) {
+      await markLogFailed(logEntry, 'already removed');
+      return res.status(409).json({ error: 'This request is already removed' });
+    }
+
     await notify({
       userId: r.buyer,
       actorId: req.user._id,
@@ -235,23 +275,36 @@ async function restoreRequest(req, res) {
     const reason = String(req.body?.reason || '').trim().slice(0, 300);
     if (reason.length < 3) return res.status(400).json({ error: 'Please give a reason' });
 
-    const r = await BuyRequest.findOneAndUpdate(
-      { _id: id, status: 'removed' },
-      { status: 'open', expiresAt: expiryFromNow(), $unset: { removedReason: 1 } },
-      { new: true }
-    );
-    if (!r) {
+    const found = await BuyRequest.findOne({ _id: id, status: 'removed' });
+    if (!found) {
       const exists = await BuyRequest.exists({ _id: id });
       return res
         .status(exists ? 409 : 404)
         .json({ error: exists ? 'This request is not removed' : 'Request not found' });
     }
 
-    await logAction(req, 'request.restore', {
-      targetId: r._id,
-      summary: `Restored the request "${r.title}"`,
-      reason,
-    });
+    // Record it in the activity log FIRST. If that fails, nothing is changed.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'request.restore', {
+        targetId: found._id,
+        summary: `Restored the request "${found.title}"`,
+        reason,
+      });
+    } catch (err) {
+      console.error('Audit log failed, request not restored:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    const r = await BuyRequest.findOneAndUpdate(
+      { _id: id, status: 'removed' },
+      { status: 'open', expiresAt: expiryFromNow(), $unset: { removedReason: 1 } },
+      { new: true }
+    );
+    if (!r) {
+      await markLogFailed(logEntry, 'already restored');
+      return res.status(409).json({ error: 'This request is not removed' });
+    }
 
     res.json({ ok: true });
   } catch (err) {

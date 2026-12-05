@@ -4,6 +4,18 @@ const AuditLog = require('../models/AuditLog');
 const { getHandoverSettings, setHandoverSettings } = require('../utils/handoverSettings');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
+async function markLogFailed(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
 const PAGE = 20;
 
 function effectiveStatus(h, now) {
@@ -27,25 +39,53 @@ async function updateSettings(req, res) {
     const reason = String(req.body.reason || '').trim();
     if (reason.length < 3) return res.status(400).json({ error: 'Please give a short reason' });
 
-    const out = await setHandoverSettings(req.body);
-    if (out.error) return res.status(400).json({ error: out.error });
+    // Record it in the activity log FIRST. If that fails, nothing is changed.
+    let logEntry;
+    try {
+      logEntry = await AuditLog.create({
+        admin: req.user._id,
+        adminName: req.user.fullName,
+        action: 'settings.handover',
+        targetType: 'settings',
+        targetId: 'handover',
+        summary: 'Handover settings change',
+        reason,
+      });
+    } catch (err) {
+      console.error('Audit log failed, handover settings not changed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await AuditLog.create({
-      admin: req.user._id,
-      adminName: req.user.fullName,
-      action: 'settings.handover',
-      targetType: 'settings',
-      targetId: 'handover',
-      summary: `Handover settings: expiry ${out.before.expiryMinutes} to ${out.settings.expiryMinutes} min, code fallback ${out.settings.codeFallback ? 'on' : 'off'}, QR required ${out.settings.requireQr ? 'on' : 'off'}`,
-      reason,
-    }).catch(() => {});
+    let out;
+    try {
+      out = await setHandoverSettings(req.body);
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
+    if (out.error) {
+      await markLogFailed(logEntry, 'rejected');
+      return res.status(400).json({ error: out.error });
+    }
+
+    try {
+      await AuditLog.updateOne(
+        { _id: logEntry._id },
+        {
+          $set: {
+            summary: `Handover settings: expiry ${out.before.expiryMinutes} to ${out.settings.expiryMinutes} min, code fallback ${out.settings.codeFallback ? 'on' : 'off'}, QR required ${out.settings.requireQr ? 'on' : 'off'}`,
+          },
+        }
+      );
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     res.json({ message: 'Handover settings saved.', settings: out.settings });
   } catch (err) {
     res.status(500).json({ error: 'Could not save settings' });
   }
 }
-
 // GET /api/admin/handovers/stats?days=7|30
 async function getStats(req, res) {
   try {

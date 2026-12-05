@@ -39,6 +39,44 @@ async function logAction(req, action, { targetType, targetId, summary, reason, m
   }
 }
 
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
+// Writes the activity log entry and THROWS if it cannot be saved. Called BEFORE the change.
+function logActionStrict(req, action, { targetType, targetId, summary, reason, meta } = {}) {
+  return AuditLog.create({
+    admin: req.user._id,
+    adminName: req.user.fullName,
+    action,
+    targetType,
+    targetId: targetId ? String(targetId) : undefined,
+    summary,
+    reason: reason || undefined,
+    meta,
+  });
+}
+
+async function markLogFailed(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
+
+async function markLogIncomplete(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `INCOMPLETE (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as incomplete:', err.message);
+  }
+}
+
 // ---------- reports ----------
 
 // GET /api/admin/reports?status=pending|upheld|dismissed|all&search=&page=
@@ -133,47 +171,63 @@ async function resolveReport(req, res) {
     const reason = String(req.body?.reason || '').trim().slice(0, 300);
     if (reason.length < 3) return res.status(400).json({ error: 'Please give a reason' });
 
-    const report = await Report.findOneAndUpdate(
-      { _id: id, status: 'pending' },
-      { status: decision === 'uphold' ? 'reviewed_upheld' : 'reviewed_dismissed' },
-      { new: true }
-    ).populate('listing', 'title seller');
-
-    if (!report) {
+    const pending = await Report.findOne({ _id: id, status: 'pending' }).populate('listing', 'title seller');
+    if (!pending) {
       const exists = await Report.exists({ _id: id });
       return res
         .status(exists ? 409 : 404)
         .json({ error: exists ? 'This report was already handled' : 'Report not found' });
     }
 
-    const listing = report.listing;
+    const listing = pending.listing;
     const title = listing ? listing.title : 'a deleted listing';
 
-    if (decision === 'uphold' && listing) {
-      const seller = await User.findById(listing.seller);
-      if (seller) {
-        seller.reportCount += 1;
-        seller.trustScore = calculateTrustScore(seller);
-        await seller.save();
-      }
-    } else if (decision === 'dismiss' && listing) {
-      await Listing.updateOne({ _id: listing._id, reportCount: { $gt: 0 } }, { $inc: { reportCount: -1 } });
+    // Record it in the activity log FIRST. If that fails, nothing is changed.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, decision === 'uphold' ? 'report.uphold' : 'report.dismiss', {
+        targetType: 'report',
+        targetId: pending._id,
+        summary: `${decision === 'uphold' ? 'Upheld' : 'Dismissed'} a report on "${title}"`,
+        reason,
+        meta: { reason: pending.reason },
+      });
+    } catch (err) {
+      console.error('Audit log failed, report not resolved:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
     }
 
-    await logAction(req, decision === 'uphold' ? 'report.uphold' : 'report.dismiss', {
-      targetType: 'report',
-      targetId: report._id,
-      summary: `${decision === 'uphold' ? 'Upheld' : 'Dismissed'} a report on "${title}"`,
-      reason,
-      meta: { reason: report.reason },
-    });
+    const report = await Report.findOneAndUpdate(
+      { _id: id, status: 'pending' },
+      { status: decision === 'uphold' ? 'reviewed_upheld' : 'reviewed_dismissed' },
+      { new: true }
+    );
+    if (!report) {
+      await markLogFailed(logEntry, 'already handled');
+      return res.status(409).json({ error: 'This report was already handled' });
+    }
+
+    try {
+      if (decision === 'uphold' && listing) {
+        const seller = await User.findById(listing.seller);
+        if (seller) {
+          seller.reportCount += 1;
+          seller.trustScore = calculateTrustScore(seller);
+          await seller.save();
+        }
+      } else if (decision === 'dismiss' && listing) {
+        await Listing.updateOne({ _id: listing._id, reportCount: { $gt: 0 } }, { $inc: { reportCount: -1 } });
+      }
+    } catch (err) {
+      await markLogIncomplete(logEntry, 'report closed, seller score or listing not updated');
+      throw err;
+    }
 
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 }
-
 // ---------- reviews ----------
 
 // GET /api/admin/reviews?rating=all|1..5&search=&page=
@@ -255,23 +309,43 @@ async function deleteReview(req, res) {
     const sellerId = review.seller ? review.seller._id : null;
     const sellerName = review.seller ? review.seller.fullName : 'a deleted user';
     const reviewerName = review.reviewer ? review.reviewer.fullName : 'a deleted user';
-    await review.deleteOne();
-    if (sellerId) await refreshSellerRating(sellerId);
 
-    await logAction(req, 'review.delete', {
-      targetType: 'review',
-      targetId: id,
-      summary: `Deleted a ${review.rating}-star review of ${sellerName} written by ${reviewerName}`,
-      reason,
-      meta: { rating: review.rating, comment: review.comment || null },
-    });
+    // Record it in the activity log FIRST. If that fails, nothing is deleted.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'review.delete', {
+        targetType: 'review',
+        targetId: id,
+        summary: `Deleted a ${review.rating}-star review of ${sellerName} written by ${reviewerName}`,
+        reason,
+        meta: { rating: review.rating, comment: review.comment || null },
+      });
+    } catch (err) {
+      console.error('Audit log failed, review not deleted:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    try {
+      await review.deleteOne();
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
+
+    if (sellerId) {
+      try {
+        await refreshSellerRating(sellerId);
+      } catch (err) {
+        await markLogIncomplete(logEntry, 'review deleted, seller rating not refreshed');
+        throw err;
+      }
+    }
 
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 }
-
 // ---------- blocks ----------
 
 // GET /api/admin/blocks?view=multi|all|recent&page=

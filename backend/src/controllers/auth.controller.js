@@ -213,6 +213,8 @@ async function signup(req, res) {
         verificationPath === 'fallback' ? 'ID photo' : 'university email'
       }) and needs approval.`,
       link: verificationPath === 'fallback' ? '/admin/verification' : '/admin/users',
+      permission: ['verification.manage', 'users.manage'],
+      permission: ['verification.manage', 'users.manage'],
     }).catch(() => {});
 
     res.status(201).json({

@@ -38,6 +38,44 @@ async function logAction(req, action, { targetId, summary, reason, meta } = {}) 
   }
 }
 
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
+// Writes the activity log entry and THROWS if it cannot be saved. Called BEFORE the change.
+function logActionStrict(req, action, { targetId, summary, reason, meta } = {}) {
+  return AuditLog.create({
+    admin: req.user._id,
+    adminName: req.user.fullName,
+    action,
+    targetType: 'blacklist',
+    targetId: targetId ? String(targetId) : undefined,
+    summary,
+    reason: reason || undefined,
+    meta,
+  });
+}
+
+async function markLogFailed(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
+
+async function markLogIncomplete(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `INCOMPLETE (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as incomplete:', err.message);
+  }
+}
+
 // Returns an error message, or null when the IMEI is acceptable
 function imeiProblem(imei) {
   if (!isValidImeiFormat(imei)) return 'IMEI must be exactly 15 digits';
@@ -163,20 +201,54 @@ async function addBlacklistImei(req, res) {
       return res.status(409).json({ error: 'IMEI already blacklisted' });
     }
 
-    const entry = await BlacklistIMEI.create({
-      imei,
-      reason: reason || undefined,
-      source,
-      addedBy: req.user._id,
-    });
-    const effect = await applyToListings([imei], req.user._id);
+    // Record it in the activity log FIRST. If that fails, nothing is added.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'blacklist.add', {
+        summary: `Blacklisted IMEI ${imei}`,
+        reason,
+        meta: { source },
+      });
+    } catch (err) {
+      console.error('Audit log failed, IMEI not blacklisted:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await logAction(req, 'blacklist.add', {
-      targetId: entry._id,
-      summary: `Blacklisted IMEI ${imei}`,
-      reason,
-      meta: { source, ...effect },
-    });
+    let entry;
+    try {
+      entry = await BlacklistIMEI.create({
+        imei,
+        reason: reason || undefined,
+        source,
+        addedBy: req.user._id,
+      });
+    } catch (err) {
+      await markLogFailed(logEntry, err.code === 11000 ? 'already listed' : 'error');
+      throw err;
+    }
+
+    let effect;
+    try {
+      effect = await applyToListings([imei], req.user._id);
+    } catch (err) {
+      await markLogIncomplete(logEntry, 'IMEI added, listings not all updated');
+      throw err;
+    }
+
+    try {
+      await AuditLog.updateOne(
+        { _id: logEntry._id },
+        {
+          $set: {
+            targetId: String(entry._id),
+            'meta.flaggedListings': effect.flaggedListings,
+            'meta.pulledListings': effect.pulledListings,
+          },
+        }
+      );
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     res.status(201).json({ entry, ...effect });
   } catch (err) {
@@ -184,7 +256,6 @@ async function addBlacklistImei(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
-
 // POST /api/admin/blacklist/bulk  { text, reason, source }
 async function bulkAddBlacklist(req, res) {
   try {
@@ -215,27 +286,57 @@ async function bulkAddBlacklist(req, res) {
     const duplicates = valid.filter((i) => existingSet.has(i));
     const toAdd = valid.filter((i) => !existingSet.has(i));
 
-    let added = 0;
-    let effect = { flaggedListings: 0, pulledListings: 0 };
-    if (toAdd.length) {
-      const docs = await BlacklistIMEI.insertMany(
-        toAdd.map((imei) => ({
-          imei,
-          reason: reason || undefined,
-          source,
-          addedBy: req.user._id,
-        })),
-        { ordered: false }
-      );
-      added = docs.length;
-      effect = await applyToListings(toAdd, req.user._id);
+    // Record it in the activity log FIRST. If that fails, nothing is added.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'blacklist.bulk', {
+        summary: `Bulk blacklist: adding ${toAdd.length}, ${duplicates.length} already listed, ${invalid.length} invalid`,
+        reason,
+        meta: { source },
+      });
+    } catch (err) {
+      console.error('Audit log failed, bulk blacklist not run:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
     }
 
-    await logAction(req, 'blacklist.bulk', {
-      summary: `Bulk blacklist: ${added} added, ${duplicates.length} already listed, ${invalid.length} invalid`,
-      reason,
-      meta: { source, added, duplicates: duplicates.length, invalid: invalid.length, ...effect },
-    });
+    let added = 0;
+    let effect = { flaggedListings: 0, pulledListings: 0 };
+    try {
+      if (toAdd.length) {
+        const docs = await BlacklistIMEI.insertMany(
+          toAdd.map((imei) => ({
+            imei,
+            reason: reason || undefined,
+            source,
+            addedBy: req.user._id,
+          })),
+          { ordered: false }
+        );
+        added = docs.length;
+        effect = await applyToListings(toAdd, req.user._id);
+      }
+    } catch (err) {
+      await markLogIncomplete(logEntry, 'bulk add did not finish, check the blacklist');
+      throw err;
+    }
+
+    try {
+      await AuditLog.updateOne(
+        { _id: logEntry._id },
+        {
+          $set: {
+            summary: `Bulk blacklist: ${added} added, ${duplicates.length} already listed, ${invalid.length} invalid`,
+            'meta.added': added,
+            'meta.duplicates': duplicates.length,
+            'meta.invalid': invalid.length,
+            'meta.flaggedListings': effect.flaggedListings,
+            'meta.pulledListings': effect.pulledListings,
+          },
+        }
+      );
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     res.status(201).json({
       added,
@@ -249,29 +350,45 @@ async function bulkAddBlacklist(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
-
 // DELETE /api/admin/blacklist/:id
 async function removeBlacklistImei(req, res) {
   try {
     if (!isId(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
-    const entry = await BlacklistIMEI.findByIdAndDelete(req.params.id);
-    if (!entry) return res.status(404).json({ error: 'Entry not found' });
+    const found = await BlacklistIMEI.findById(req.params.id);
+    if (!found) return res.status(404).json({ error: 'Entry not found' });
+
+    // Record it in the activity log FIRST. If that fails, nothing is removed.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'blacklist.remove', {
+        targetId: found._id,
+        summary: `Removed IMEI ${found.imei} from the blacklist`,
+      });
+    } catch (err) {
+      console.error('Audit log failed, IMEI not removed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    const entry = await BlacklistIMEI.findOneAndDelete({ _id: found._id });
+    if (!entry) {
+      await markLogFailed(logEntry, 'already removed');
+      return res.status(404).json({ error: 'Entry not found' });
+    }
 
     // Listings marked blacklisted only because of this entry go back to "clean".
     // They stay wherever they are (e.g. under review) until an admin decides.
-    await Listing.updateMany({ imei: entry.imei, imeiStatus: 'blacklisted' }, { imeiStatus: 'clean' });
-
-    await logAction(req, 'blacklist.remove', {
-      targetId: entry._id,
-      summary: `Removed IMEI ${entry.imei} from the blacklist`,
-    });
+    try {
+      await Listing.updateMany({ imei: entry.imei, imeiStatus: 'blacklisted' }, { imeiStatus: 'clean' });
+    } catch (err) {
+      await markLogIncomplete(logEntry, 'IMEI removed, listings not all updated');
+      throw err;
+    }
 
     res.json({ message: 'Removed from blacklist' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 }
-
 module.exports = {
   getRiskSignals,
   getBlacklist,

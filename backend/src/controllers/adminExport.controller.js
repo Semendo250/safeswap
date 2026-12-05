@@ -61,10 +61,11 @@ async function logAction(req, action, summary, meta) {
       meta,
     });
   } catch (err) {
-    console.error('Audit log failed:', err.message);
+    console.error('Audit log failed, export not sent:', err.message);
+    // The export's catch block sends this message back, and the file is not sent
+    throw new Error('Could not record this in the activity log, so the file was not created. Please try again.');
   }
 }
-
 // GET /api/admin/export/payments.csv?status=&from=YYYY-MM-DD&to=YYYY-MM-DD
 async function exportPayments(req, res) {
   try {

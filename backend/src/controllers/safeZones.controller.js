@@ -3,6 +3,8 @@ const Listing = require('../models/Listing');
 const AuditLog = require('../models/AuditLog');
 const { ensureDefaults, getActiveZones } = require('../utils/safeZones');
 
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
 const isId = (v) => typeof v === 'string' && /^[a-f\d]{24}$/i.test(v);
 
 function escapeRegex(s) {
@@ -19,19 +21,38 @@ async function nameClash(name, exceptId) {
   return SafeZone.findOne(query).select('_id').lean();
 }
 
-async function logAction(req, action, summary, targetId, meta) {
+// Writes the activity log entry and THROWS if it cannot be saved. Called BEFORE the change.
+function logActionStrict(req, action, summary, targetId, meta) {
+  return AuditLog.create({
+    admin: req.user._id,
+    adminName: req.user.fullName,
+    action,
+    targetType: 'safe_zone',
+    targetId: targetId ? String(targetId) : undefined,
+    summary,
+    meta,
+  });
+}
+
+async function markLogFailed(entry, why) {
   try {
-    await AuditLog.create({
-      admin: req.user._id,
-      adminName: req.user.fullName,
-      action,
-      targetType: 'safe_zone',
-      targetId: targetId ? String(targetId) : undefined,
-      summary,
-      meta,
-    });
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
   } catch (err) {
-    console.error('Audit log failed:', err.message);
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
+
+async function markLogIncomplete(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `INCOMPLETE (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as incomplete:', err.message);
   }
 }
 
@@ -72,9 +93,30 @@ async function adminCreate(req, res) {
     if (await nameClash(name)) return res.status(409).json({ error: 'A meetup spot with that name already exists' });
 
     const last = await SafeZone.findOne().sort({ order: -1 }).select('order').lean();
-    const zone = await SafeZone.create({ name, order: last ? last.order + 1 : 0 });
 
-    await logAction(req, 'safezone.add', `Added meetup spot "${name}"`, zone._id);
+    // Record it in the activity log FIRST. If that fails, nothing is added.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'safezone.add', `Added meetup spot "${name}"`);
+    } catch (err) {
+      console.error('Audit log failed, meetup spot not added:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    let zone;
+    try {
+      zone = await SafeZone.create({ name, order: last ? last.order + 1 : 0 });
+    } catch (err) {
+      await markLogFailed(logEntry, err.code === 11000 ? 'name already exists' : 'error');
+      throw err;
+    }
+
+    try {
+      await AuditLog.updateOne({ _id: logEntry._id }, { $set: { targetId: String(zone._id) } });
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
+
     res.status(201).json({ zone });
   } catch (err) {
     if (err.code === 11000) return res.status(409).json({ error: 'A meetup spot with that name already exists' });
@@ -119,12 +161,32 @@ async function adminUpdate(req, res) {
 
     if (!notes.length) return res.json({ zone });
 
-    await zone.save();
+    // Record it in the activity log FIRST. If that fails, nothing is changed.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'safezone.update', `Meetup spot: ${notes.join(', ')}`, zone._id);
+    } catch (err) {
+      console.error('Audit log failed, meetup spot not changed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    try {
+      await zone.save();
+    } catch (err) {
+      await markLogFailed(logEntry, err.code === 11000 ? 'name already exists' : 'error');
+      throw err;
+    }
 
     // Listings that already use the old name follow the rename
-    if (renamed) await Listing.updateMany({ meetupSafeZone: oldName }, { meetupSafeZone: zone.name });
+    if (renamed) {
+      try {
+        await Listing.updateMany({ meetupSafeZone: oldName }, { meetupSafeZone: zone.name });
+      } catch (err) {
+        await markLogIncomplete(logEntry, 'renamed, listings not all updated');
+        throw err;
+      }
+    }
 
-    await logAction(req, 'safezone.update', `Meetup spot: ${notes.join(', ')}`, zone._id);
     res.json({ zone });
   } catch (err) {
     if (err.code === 11000) return res.status(409).json({ error: 'A meetup spot with that name already exists' });
@@ -153,8 +215,22 @@ async function adminDelete(req, res) {
       });
     }
 
-    await zone.deleteOne();
-    await logAction(req, 'safezone.delete', `Deleted meetup spot "${zone.name}"`, zone._id);
+    // Record it in the activity log FIRST. If that fails, nothing is deleted.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'safezone.delete', `Deleted meetup spot "${zone.name}"`, zone._id);
+    } catch (err) {
+      console.error('Audit log failed, meetup spot not deleted:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    try {
+      await zone.deleteOne();
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
+
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
