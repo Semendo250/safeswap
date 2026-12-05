@@ -271,5 +271,21 @@ export const updateReferralSettings = (payload) => api.patch('/admin/referrals/s
 export const getReferralStats = () => api.get('/admin/referrals/stats');
 export const getReferrals = (params) => api.get('/admin/referrals', { params });
 export function getListingStatsAdmin(days = 7) {
-  return api.get('/admin/listings/stats', {params:{days}});
+  return api.get('/admin/listings/stats', { params: { days } });
+}
+
+// ----- manage admins (owner only) -----
+export function getAdmins() {
+  return api.get('/admin/admins');
+}
+// payload: { email, adminRole, reason, confirmSecondOwner }
+export function addAdmin(payload) {
+  return api.post('/admin/admins', payload);
+}
+// payload: { adminRole, reason, confirmSecondOwner }
+export function changeAdminRole(id, payload) {
+  return api.patch(`/admin/admins/${id}`, payload);
+}
+export function revokeAdmin(id, reason) {
+  return api.delete(`/admin/admins/${id}`, { data: { reason } });
 }

@@ -15,22 +15,35 @@ const showPhone = (m) => (m ? `0${String(m).slice(3)}` : '');
 const eatText = (d) =>
   new Date(new Date(d).getTime() + TZ_OFFSET_MS).toISOString().replace('T', ' ').slice(0, 16);
 
-async function logAction(req, action, { targetId, summary, reason, meta } = {}) {
+// Writes the activity log entry and THROWS if it cannot be saved.
+// Money actions in this file call it BEFORE changing anything, so nothing is saved
+// unless it can also be recorded.
+async function logActionStrict(req, action, { targetId, summary, reason, meta } = {}) {
+  return AuditLog.create({
+    admin: req.user._id,
+    adminName: req.user.fullName,
+    action,
+    targetType: 'payment',
+    targetId: targetId ? String(targetId) : undefined,
+    summary,
+    reason: reason || undefined,
+    meta,
+  });
+}
+
+// The action was logged but could not be completed, so the log says so
+async function markLogFailed(entry, why) {
   try {
-    await AuditLog.create({
-      admin: req.user._id,
-      adminName: req.user.fullName,
-      action,
-      targetType: 'payment',
-      targetId: targetId ? String(targetId) : undefined,
-      summary,
-      reason: reason || undefined,
-      meta,
-    });
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
   } catch (err) {
-    console.error('Audit log failed:', err.message);
+    console.error('Could not mark the audit entry as not saved:', err.message);
   }
 }
+
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
 
 function load(id) {
   return Settlement.findById(id)
@@ -274,7 +287,7 @@ async function checkReceipt(req, res) {
 }
 
 // POST /api/admin/finance/settlements/:id/receipt
-//   { text, manual, fields, phoneConfirmed, partialConfirmed, overrideReason }
+//   { text, manual, fields, phoneConfirmed, partialConfirmed, overrideReason, manualReason }
 // Runs every check again here, so nothing that skips the screen skips the checks.
 async function addReceipt(req, res) {
   try {
@@ -291,6 +304,10 @@ async function addReceipt(req, res) {
     const hard = ev.checks.find((c) => c.status === 'fail' && c.hard);
     if (hard) return res.status(409).json({ error: hard.message });
 
+    const manualReason = String(body.manualReason || '').trim().slice(0, 300);
+    if (ev.manual && manualReason.length < 3) {
+      return res.status(400).json({ error: 'Entering a receipt by hand needs a reason (at least 3 characters).' });
+    }
     const softFails = ev.checks.filter((c) => c.status === 'fail' && !c.hard);
     const reason = String(body.overrideReason || '').trim().slice(0, 300);
     if (softFails.length && reason.length < 3) {
@@ -326,7 +343,38 @@ async function addReceipt(req, res) {
     const stored = Number(s.paidTotal) || 0;
     const newTotal = round2(sumReceipts(s) + f.amount);
     const fullyPaid = newTotal + 0.005 >= s.net;
+    const isRefund = s.type === 'refund';
+    const leftAfter = Math.max(round2(s.net - newTotal), 0);
 
+    // 1. Record it in the activity log FIRST. If that fails, nothing is saved.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, isRefund ? 'payment.refund_sent' : 'payment.payout_sent', {
+        targetId: s.payment,
+        summary: `${isRefund ? 'Refund' : 'Payout'} receipt ${f.code} of ${kes(f.amount)} added${
+          fullyPaid ? ', now fully sent' : `, ${kes(leftAfter)} still to send`
+        }${ev.manual ? ' (entered by hand)' : ''}${softFails.length ? ' (checks overridden)' : ''}`,
+        reason:
+          [softFails.length ? `Override: ${reason}` : '', ev.manual ? `By hand: ${manualReason}` : '']
+            .filter(Boolean)
+            .join(' | ') || undefined,
+        meta: {
+          settlementId: s._id,
+          code: f.code,
+          amount: f.amount,
+          failedChecks: softFails.map((c) => c.key),
+          manual: ev.manual,
+          partial: receipt.partial,
+          phoneConfirmed: receipt.phoneConfirmed,
+          manualReason: ev.manual ? manualReason : undefined,
+        },
+      });
+    } catch (err) {
+      console.error('Audit log failed, receipt not saved:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    // 2. Now save the receipt
     const set = { paidTotal: newTotal, via: 'manual' };
     if (fullyPaid) {
       set.status = 'paid';
@@ -350,34 +398,19 @@ async function addReceipt(req, res) {
       );
     } catch (err) {
       if (err.code === 11000) {
+        await markLogFailed(logEntry, 'duplicate code');
         return res.status(409).json({ error: 'That receipt code is already saved on another record.' });
       }
+      await markLogFailed(logEntry, 'error');
       throw err;
     }
     if (!updated) {
+      await markLogFailed(logEntry, 'record changed');
       return res.status(409).json({ error: 'This record just changed. Refresh and try again.' });
     }
 
-    const isRefund = updated.type === 'refund';
     const codes = updated.receipts.map((r) => r.code).join(', ');
     const left = Math.max(round2(updated.net - newTotal), 0);
-
-    await logAction(req, isRefund ? 'payment.refund_sent' : 'payment.payout_sent', {
-      targetId: updated.payment,
-      summary: `${isRefund ? 'Refund' : 'Payout'} receipt ${f.code} of ${kes(f.amount)} added${
-        fullyPaid ? ', now fully sent' : `, ${kes(left)} still to send`
-      }${ev.manual ? ' (entered by hand)' : ''}${softFails.length ? ' (checks overridden)' : ''}`,
-      reason: softFails.length ? reason : undefined,
-      meta: {
-        settlementId: updated._id,
-        code: f.code,
-        amount: f.amount,
-        failedChecks: softFails.map((c) => c.key),
-        manual: ev.manual,
-        partial: receipt.partial,
-        phoneConfirmed: receipt.phoneConfirmed,
-      },
-    });
 
     const listing = await Listing.findById(updated.listing).select('title').lean();
     const title = listing ? listing.title : 'your item';
@@ -429,6 +462,23 @@ async function removeReceipt(req, res) {
 
     const stored = Number(s.paidTotal) || 0;
     const newTotal = Math.max(round2(stored - r.amount), 0);
+
+    // Record it in the activity log FIRST. If that fails, nothing is removed.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'payment.settlement_undo', {
+        targetId: s.payment,
+        summary: `Removed receipt ${r.code} (${kes(r.amount)}) from a ${s.type}; ${kes(
+          Math.max(round2(s.net - newTotal), 0)
+        )} is owed again`,
+        reason,
+        meta: { settlementId: s._id, code: r.code, amount: r.amount },
+      });
+    } catch (err) {
+      console.error('Audit log failed, receipt not removed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
     const done = await Settlement.findOneAndUpdate(
       { _id: s._id, paidTotal: stored, 'receipts._id': r._id },
       {
@@ -438,16 +488,10 @@ async function removeReceipt(req, res) {
       },
       { new: true }
     );
-    if (!done) return res.status(409).json({ error: 'This record just changed. Refresh and try again.' });
-
-    await logAction(req, 'payment.settlement_undo', {
-      targetId: done.payment,
-      summary: `Removed receipt ${r.code} (${kes(r.amount)}) from a ${done.type}; ${kes(
-        Math.max(round2(done.net - newTotal), 0)
-      )} is owed again`,
-      reason,
-      meta: { settlementId: done._id, code: r.code, amount: r.amount },
-    });
+    if (!done) {
+      await markLogFailed(logEntry, 'record changed');
+      return res.status(409).json({ error: 'This record just changed. Refresh and try again.' });
+    }
 
     res.json({ ok: true, message: `Receipt ${r.code} removed.` });
   } catch (err) {

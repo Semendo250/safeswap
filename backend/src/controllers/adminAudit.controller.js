@@ -14,6 +14,8 @@ const CATEGORIES = [
   'settings',
   'report',
   'review',
+  'admin',
+  'request',
 ];
 
 const isId = (v) => typeof v === 'string' && /^[a-f\d]{24}$/i.test(v);

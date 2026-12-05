@@ -6,6 +6,32 @@ const b2c = require('../utils/mpesaB2C');
 const { EXPECTED_STATUS } = require('../utils/finance');
 
 const STUCK_AFTER_MS = 2 * 60 * 1000;
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
+// Writes the activity log entry and THROWS if it cannot be saved. Called BEFORE the action.
+function logActionStrict(req, action, { targetId, summary, reason, meta } = {}) {
+  return AuditLog.create({
+    admin: req.user._id,
+    adminName: req.user.fullName,
+    action,
+    targetType: 'payment',
+    targetId: targetId ? String(targetId) : undefined,
+    summary,
+    reason: reason || undefined,
+    meta,
+  });
+}
+
+async function markLogFailed(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
 const isId = (v) => typeof v === 'string' && /^[a-f\d]{24}$/i.test(v);
 
 async function logAction(req, action, { targetId, summary, reason, meta } = {}) {
@@ -185,6 +211,8 @@ async function sendNow(req, res) {
 
 // POST /api/admin/finance/settlements/:id/reset-transfer  { reason }
 // For a send that failed or got stuck. Check the M-Pesa statement first.
+// POST /api/admin/finance/settlements/:id/reset-transfer  { reason }
+// For a send that failed or got stuck. Check the M-Pesa statement first.
 async function resetTransfer(req, res) {
   try {
     const id = String(req.params.id);
@@ -202,15 +230,28 @@ async function resetTransfer(req, res) {
       return res.status(409).json({ error: 'M-Pesa is still processing this. Wait a couple of minutes.' });
     }
 
-    await Settlement.updateOne(
+    // Record it in the activity log FIRST. If that fails, nothing is reset.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'payment.transfer_reset', {
+        targetId: s.payment,
+        summary: `Reset a ${s.type} of KES ${s.net} that was ${state}`,
+        reason,
+      });
+    } catch (err) {
+      console.error('Audit log failed, transfer not reset:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    const result = await Settlement.updateOne(
       { _id: s._id, status: 'due' },
       { $unset: { 'transfer.state': 1, 'transfer.message': 1 } }
     );
-    await logAction(req, 'payment.transfer_reset', {
-      targetId: s.payment,
-      summary: `Reset a ${s.type} of KES ${s.net} that was ${state}`,
-      reason,
-    });
+    const matched = result.matchedCount !== undefined ? result.matchedCount : result.n;
+    if (matched === 0) {
+      await markLogFailed(logEntry, 'record changed');
+      return res.status(409).json({ error: 'This record changed. Refresh and try again.' });
+    }
 
     res.json({
       ok: true,
@@ -220,5 +261,4 @@ async function resetTransfer(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
-
 module.exports = { sendNow, resetTransfer };

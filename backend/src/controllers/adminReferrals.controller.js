@@ -4,6 +4,18 @@ const { getReferralSettings, setReferralSettings } = require('../utils/referralS
 
 const PAGE = 20;
 const HAS_REF = { referredBy: { $exists: true, $ne: null } };
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
+async function markLogFailed(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
 
 async function getSettings(req, res) {
   try {
@@ -18,18 +30,48 @@ async function updateSettings(req, res) {
   try {
     const reason = String(req.body.reason || '').trim();
     if (reason.length < 3) return res.status(400).json({ error: 'Please give a short reason' });
-    const out = await setReferralSettings(req.body);
-    if (out.error) return res.status(400).json({ error: out.error });
 
-    await AuditLog.create({
-      admin: req.user._id,
-      adminName: req.user.fullName,
-      action: 'settings.referral',
-      targetType: 'settings',
-      targetId: 'referral',
-      summary: `Referral rewards ${out.settings.enabled ? 'on' : 'off'}, discount ${out.before.discountPercent}% to ${out.settings.discountPercent}%, max credits ${out.settings.maxCreditsPerUser}`,
-      reason,
-    }).catch(() => {});
+    // Record it in the activity log FIRST. If that fails, nothing is changed.
+    let logEntry;
+    try {
+      logEntry = await AuditLog.create({
+        admin: req.user._id,
+        adminName: req.user.fullName,
+        action: 'settings.referral',
+        targetType: 'settings',
+        targetId: 'referral',
+        summary: 'Referral settings change',
+        reason,
+      });
+    } catch (err) {
+      console.error('Audit log failed, referral settings not changed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    let out;
+    try {
+      out = await setReferralSettings(req.body);
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
+    if (out.error) {
+      await markLogFailed(logEntry, 'rejected');
+      return res.status(400).json({ error: out.error });
+    }
+
+    try {
+      await AuditLog.updateOne(
+        { _id: logEntry._id },
+        {
+          $set: {
+            summary: `Referral rewards ${out.settings.enabled ? 'on' : 'off'}, discount ${out.before.discountPercent}% to ${out.settings.discountPercent}%, max credits ${out.settings.maxCreditsPerUser}`,
+          },
+        }
+      );
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     res.json({ message: 'Referral settings saved.', settings: out.settings });
   } catch (err) {

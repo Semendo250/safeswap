@@ -154,13 +154,24 @@ export function AuthProvider({ children }) {
     socket.disconnect();
   }
 
+  // True when the logged-in admin's role includes this permission. The permissions list comes
+  // from the server, built from the same map the API enforces. Hiding things here is only
+  // for tidiness: the server is what actually blocks.
+  function hasPermission(permission) {
+    if (!user || user.role !== 'admin') return false;
+    const list = Array.isArray(user.permissions) ? user.permissions : [];
+    return list.includes('*') || list.includes(permission);
+  }
+
   // Merge new fields into the logged-in user (used after editing the profile)
   function updateUser(patch) {
     setUser((prev) => (prev ? { ...prev, ...patch } : prev));
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, updateUser, enablePush, loading }}>
+    <AuthContext.Provider
+      value={{ user, token, login, logout, updateUser, enablePush, loading, hasPermission }}
+    >
       {children}
     </AuthContext.Provider>
   );

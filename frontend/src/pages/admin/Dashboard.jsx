@@ -1,5 +1,5 @@
 import { useState, useEffect, useContext } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import RefreshButton from '../../components/admin/RefreshButton';
 import { SkStats, SkList } from '../../components/Skeleton';
@@ -11,7 +11,7 @@ import {
   getOffersStats,
   getCommunityStats,
 } from '../../api/admin.api';
-import { PageShell, Tabs, btn, money } from '../../components/admin/AdminUi';
+import { PageShell, Tabs, Notice, btn, money } from '../../components/admin/AdminUi';
 
 // ---------- helpers ----------
 
@@ -78,9 +78,9 @@ function BarChart({ data, color, format }) {
   );
 }
 
-function ChartCard({ title, total, series, pick, color, format, to }) {
+function ChartCard({ title, total, series, pick, color, format, to, hide }) {
   const data = series.map((s) => ({ date: s.date, value: pick(s) }));
-  if (data.length === 0) return null;
+  if (hide || data.length === 0) return null;
   return (
     <Link to={to} className="dash-link">
       <div className="dash-card">
@@ -105,7 +105,12 @@ function ChartCard({ title, total, series, pick, color, format, to }) {
 // ---------- page ----------
 
 export default function Dashboard() {
-  const { user, loading: authLoading } = useContext(AuthContext);
+  const { user, loading: authLoading, hasPermission } = useContext(AuthContext);
+  const location = useLocation();
+  const [denied, setDenied] = useState(!!(location.state && location.state.denied));
+  const canMoney = hasPermission('finance.view') || hasPermission('payments.view');
+  const canOffers = hasPermission('offers.view');
+  const canCommunity = hasPermission('reports.manage');
 
   const [overview, setOverview] = useState(null);
   const [attention, setAttention] = useState(null);
@@ -129,7 +134,14 @@ export default function Dashboard() {
     if (authLoading || !user) return;
     let cancelled = false;
     setRefreshing(true);
-    Promise.allSettled([getOverview(), getNeedsAttention(), getMoneyOverview(), getOffersStats(), getCommunityStats()]).then(
+    const skip = () => Promise.resolve({ data: null });
+    Promise.allSettled([
+      hasPermission('dashboard.view') ? getOverview() : skip(),
+      hasPermission('dashboard.view') ? getNeedsAttention() : skip(),
+      canMoney ? getMoneyOverview() : skip(),
+      canOffers ? getOffersStats() : skip(),
+      canCommunity ? getCommunityStats() : skip(),
+    ]).then(
       ([o, a, m, f, c]) => {
         if (cancelled) return;
         setRefreshing(false);
@@ -354,6 +366,11 @@ export default function Dashboard() {
         }
       `}</style>
 
+      {denied && (
+        <Notice tone="warning" onClose={() => setDenied(false)}>
+          You do not have access to that page.
+        </Notice>
+      )}
       <div className="dash-toolbar">
         <span className="dash-updated">{updatedText ? `Updated ${updatedText}` : ''}</span>
                   <RefreshButton onClick={() => setReloadKey((k) => k + 1)} busy={refreshing} />
@@ -411,8 +428,8 @@ export default function Dashboard() {
       )}
 
       {/* Money */}
-      <SectionTitle>Money</SectionTitle>
-      {errors.money ? (
+      {canMoney && <SectionTitle>Money</SectionTitle>}
+      {!canMoney ? null : errors.money ? (
         <SectionError>{errors.money}</SectionError>
       ) : (
         <div className="dash-grid dash-grid-money">
@@ -430,8 +447,8 @@ export default function Dashboard() {
         </div>
       )}
 
-      <SectionTitle hint="Last 30 days">Offers</SectionTitle>
-      {errors.offers ? (
+      {canOffers && <SectionTitle hint="Last 30 days">Offers</SectionTitle>}
+      {!canOffers ? null : errors.offers ? (
         <SectionError>{errors.offers}</SectionError>
       ) : offersStats ? (
         <div className="dash-grid dash-grid-offers">
@@ -458,8 +475,8 @@ export default function Dashboard() {
         </div>
       ) : null}
 
-      <SectionTitle hint="Reports, reviews, blocks and saved items">Community</SectionTitle>
-      {errors.community ? (
+      {canCommunity && <SectionTitle hint="Reports, reviews, blocks and saved items">Community</SectionTitle>}
+      {!canCommunity ? null : errors.community ? (
         <SectionError>{errors.community}</SectionError>
       ) : community ? (
         <>
@@ -587,6 +604,7 @@ export default function Dashboard() {
           />
           <ChartCard
             title="Money paid in (held + released)"
+            hide={!canMoney}
             total={sum('paidAmount')}
             series={series}
             pick={(s) => s.paidAmount}

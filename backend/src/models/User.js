@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ROLES } = require('../utils/adminPermissions');
 
 const userSchema = new mongoose.Schema(
   {
@@ -30,8 +31,11 @@ const userSchema = new mongoose.Schema(
     ratingCount: { type: Number, default: 0 },
 
     role: { type: String, enum: ['student', 'admin'], default: 'student' },
+    // Only meaningful when role === 'admin'. Changed only by the owner routes in adminAdmins.controller.js
+    adminRole: { type: String, enum: ROLES, default: undefined },
     isBanned: { type: Boolean, default: false },
-        // Referrals
+
+    // Referrals
     referralCode: { type: String, trim: true, uppercase: true },
     referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     referrerRewarded: { type: Boolean, default: false },
@@ -42,9 +46,10 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Admins always show a trust score of 99, whatever the recalculation says
+// Admins always show a trust score of 99. A non-admin never keeps an admin role.
 userSchema.pre('save', function (next) {
   if (this.role === 'admin') this.trustScore = 99;
+  else if (this.adminRole) this.adminRole = undefined;
   next();
 });
 // One phone number per account. Accounts with no number are ignored, so many can stay empty.

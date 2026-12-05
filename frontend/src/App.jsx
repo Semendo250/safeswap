@@ -82,6 +82,7 @@ const AdminRequests = lazyPage(() => import('./pages/admin/Requests'));
 const AdminHandovers = lazyPage(() => import('./pages/admin/Handovers'));
 const AdminListingStats = lazyPage(() => import('./pages/admin/ListingStats'));
 const AdminReferrals = lazyPage(() => import('./pages/admin/Referrals'));
+const AdminAdmins = lazyPage(() => import('./pages/admin/Admins'));
 
 // Opens every new page at the top, so footer links don't land halfway down
 function ScrollToTop() {
@@ -96,6 +97,29 @@ function StudentOnly({ children }) {
   const { user, loading } = useContext(AuthContext);
   if (loading) return null;
   if (user?.role === 'admin') return <Navigate to="/admin" replace />;
+  return children;
+}
+
+// Courtesy guard for admin pages. The server is the real protection: every admin API
+// route checks the permission again, so changing this file can never grant access.
+function AdminRoute({ permission, children }) {
+  const { user, loading, hasPermission } = useContext(AuthContext);
+  if (loading) return null;
+  if (!user || user.role !== 'admin') return <Navigate to="/" replace />;
+  // A profile saved before this update has no permissions yet. Wait for the fresh one.
+  if (!Array.isArray(user.permissions)) return null;
+  if (!user.adminRole) {
+    return (
+      <div style={{ padding: '24px 16px', maxWidth: 520 }}>
+        <p style={{ margin: 0, fontSize: 14, color: 'var(--color-warning)' }}>
+          Your admin role is not set. Ask the owner to assign one.
+        </p>
+      </div>
+    );
+  }
+  if (permission && !hasPermission(permission)) {
+    return <Navigate to="/admin" replace state={{ denied: true }} />;
+  }
   return children;
 }
 
@@ -119,28 +143,32 @@ function App() {
       <div className="app-main">
         <Suspense fallback={<PageLoading />}>
           <Routes>
-                        <Route path="/admin/assistant" element={<AssistantStats />} />
+            <Route path="/admin/assistant" element={<AdminRoute permission="assistant.stats"><AssistantStats /></AdminRoute>} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/messages" element={<Inbox />} />
-            <Route path="/admin" element={<Dashboard />} />
-            <Route path="/admin/users" element={<Users />} />
-            <Route path="/admin/verification" element={<VerificationQueue />} />
-            <Route path="/admin/listings" element={<Listings />} />
-            <Route path="/admin/flagged" element={<FlaggedQueue />} />
-            <Route path="/admin/payments" element={<Payments />} />
-            <Route path="/admin/finance" element={<Finance />} />
-            <Route path="/admin/blacklist" element={<BlacklistManager />} />
-            <Route path="/admin/disputes" element={<Disputes />} />
-            <Route path="/admin/offers" element={<Offers />} />
-            <Route path="/admin/broadcast" element={<Broadcast />} />
-            <Route path="/admin/safe-zones" element={<SafeZones />} />
-            <Route path="/admin/activity" element={<Activity />} />
-            <Route path="/admin/reports" element={<Reports />} />
-            <Route path="/admin/reviews" element={<Reviews />} />
-            <Route path="/admin/blocks" element={<Blocks />} />
-            <Route path="/admin/requests" element={<AdminRequests />} />
+            <Route path="/admin" element={<AdminRoute><Dashboard /></AdminRoute>} />
+            <Route path="/admin/users" element={<AdminRoute permission="users.manage"><Users /></AdminRoute>} />
+            <Route path="/admin/verification" element={<AdminRoute permission="verification.manage"><VerificationQueue /></AdminRoute>} />
+            <Route path="/admin/listings" element={<AdminRoute permission="listings.manage"><Listings /></AdminRoute>} />
+            <Route path="/admin/flagged" element={<AdminRoute permission="listings.manage"><FlaggedQueue /></AdminRoute>} />
+            <Route path="/admin/payments" element={<AdminRoute permission="payments.view"><Payments /></AdminRoute>} />
+            <Route path="/admin/finance" element={<AdminRoute permission="finance.view"><Finance /></AdminRoute>} />
+            <Route path="/admin/blacklist" element={<AdminRoute permission="blacklist.manage"><BlacklistManager /></AdminRoute>} />
+            <Route path="/admin/disputes" element={<AdminRoute permission="complaints.manage"><Disputes /></AdminRoute>} />
+            <Route path="/admin/offers" element={<AdminRoute permission="offers.view"><Offers /></AdminRoute>} />
+            <Route path="/admin/broadcast" element={<AdminRoute permission="broadcast.manage"><Broadcast /></AdminRoute>} />
+            <Route path="/admin/safe-zones" element={<AdminRoute permission="safezones.manage"><SafeZones /></AdminRoute>} />
+            <Route path="/admin/activity" element={<AdminRoute permission="audit.view"><Activity /></AdminRoute>} />
+            <Route path="/admin/reports" element={<AdminRoute permission="reports.manage"><Reports /></AdminRoute>} />
+            <Route path="/admin/reviews" element={<AdminRoute permission="reports.manage"><Reviews /></AdminRoute>} />
+            <Route path="/admin/blocks" element={<AdminRoute permission="reports.manage"><Blocks /></AdminRoute>} />
+            <Route path="/admin/requests" element={<AdminRoute permission="requests.manage"><AdminRequests /></AdminRoute>} />
+            <Route path="/admin/handovers" element={<AdminRoute permission="handovers.view"><AdminHandovers /></AdminRoute>} />
+            <Route path="/admin/listing-stats" element={<AdminRoute permission="listingstats.view"><AdminListingStats /></AdminRoute>} />
+            <Route path="/admin/referrals" element={<AdminRoute permission="referrals.manage"><AdminReferrals /></AdminRoute>} />
+            <Route path="/admin/admins" element={<AdminRoute permission="admins.manage"><AdminAdmins /></AdminRoute>} />
             <Route path="/requests/:id" element={<RequestDetail />} />
             <Route path="/" element={<Landing />} />
             <Route path="/browse" element={<Browse />} />
@@ -160,14 +188,11 @@ function App() {
             <Route path="/report/:id" element={<StudentOnly><ReportListing /></StudentOnly>} />
             <Route path="/my-complaints" element={<StudentOnly><MyComplaints /></StudentOnly>} />
             <Route path="/my-complaints/:id" element={<StudentOnly><ComplaintThread /></StudentOnly>} />
-                        <Route path="/admin/handovers" element={<AdminHandovers />} />
-                                    <Route path="/admin/listing-stats" element={<AdminListingStats />} />
-                                                <Route path="/admin/referrals" element={<AdminReferrals />} />
           </Routes>
         </Suspense>
       </div>
       {!hideFooter && <Footer />}
-            <ChatAssistant />
+      <ChatAssistant />
       <InstallPrompt />
     </div>
   );

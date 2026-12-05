@@ -42,6 +42,7 @@ const TYPE_ICON = {
   new_review: '⭐',
   review_request: '⭐',
   offer_update: '🏷️',
+  admin_role: '🛡️',
 };
 
 export default function NotificationBell() {

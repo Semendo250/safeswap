@@ -43,6 +43,7 @@ export default function ReceiptDialog({ s, onCancel, onDone }) {
   const [text, setText] = useState('');
   const [manual, setManual] = useState(false);
   const [fields, setFields] = useState(EMPTY);
+  const [manualReason, setManualReason] = useState('');
   const [result, setResult] = useState(null);
   const [partialTick, setPartialTick] = useState(false);
   const [phoneTick, setPhoneTick] = useState(false);
@@ -53,6 +54,7 @@ export default function ReceiptDialog({ s, onCancel, onDone }) {
   const isRefund = s.type === 'refund';
   const body = () => (manual ? { text, manual: true, fields } : { text, manual: false });
   const setField = (k, v) => setFields((p) => ({ ...p, [k]: v }));
+  const manualReasonOk = manualReason.trim().length >= 3;
 
   async function runCheck() {
     if (busy) return;
@@ -82,6 +84,7 @@ export default function ReceiptDialog({ s, onCancel, onDone }) {
   const ready =
     result &&
     !result.blocking &&
+    (!result.manual || manualReasonOk) &&
     (!result.softFails || reason.trim().length >= 3) &&
     (!result.needsPhoneTick || phoneTick) &&
     (!result.needsPartialTick || partialTick);
@@ -96,6 +99,7 @@ export default function ReceiptDialog({ s, onCancel, onDone }) {
         phoneConfirmed: phoneTick,
         partialConfirmed: partialTick,
         overrideReason: reason.trim(),
+        manualReason: manual ? manualReason.trim() : '',
       });
       onDone(res.data);
     } catch (err) {
@@ -168,7 +172,19 @@ export default function ReceiptDialog({ s, onCancel, onDone }) {
       {/* Step 1b: type the details by hand */}
       {!result && manual && (
         <>
-          <p className="rcp-note">These details will be saved as "entered by hand".</p>
+          <p className="rcp-note">
+            These details will be saved as "entered by hand", with your name and the reason below, in the activity log.
+          </p>
+          <div className="rcp-field">
+            <label>Why are you entering this by hand? (required)</label>
+            <textarea
+              rows={2}
+              maxLength={300}
+              placeholder="For example: SMS was deleted, sent from the M-Pesa statement"
+              value={manualReason}
+              onChange={(e) => setManualReason(e.target.value)}
+            />
+          </div>
           <div className="rcp-field">
             <label>M-Pesa code (10 letters and numbers)</label>
             <input value={fields.code} maxLength={10} autoCapitalize="characters" onChange={(e) => setField('code', e.target.value.toUpperCase())} />
@@ -201,7 +217,7 @@ export default function ReceiptDialog({ s, onCancel, onDone }) {
             <button
               type="button"
               onClick={runCheck}
-              disabled={busy || !fields.code || !fields.amount || !fields.paidAt}
+              disabled={busy || !manualReasonOk || !fields.code || !fields.amount || !fields.paidAt}
               style={btn('primary', { padding: '9px 16px' })}
             >
               {busy ? 'Checking...' : 'Check details'}
@@ -222,6 +238,7 @@ export default function ReceiptDialog({ s, onCancel, onDone }) {
             <Row label="Name">{f.name || '-'}</Row>
             <Row label="Time">{f.paidAt ? toLocalInput(f.paidAt).replace('T', ' ') : '-'}</Row>
             <Row label="Transaction cost">{money(f.cost || 0)}</Row>
+            {result.manual && <Row label="Reason">{manualReason.trim()}</Row>}
           </div>
 
           {result.checks.map((c) => (

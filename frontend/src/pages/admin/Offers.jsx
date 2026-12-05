@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getOffersLog } from '../../api/admin.api';
+import { AuthContext } from '../../context/AuthContext';
 import OfferSettings from '../../components/admin/OfferSettings';
 import { SkList } from '../../components/Skeleton';
 import {
@@ -99,6 +100,7 @@ function OfferCard({ o }) {
 }
 
 export default function Offers() {
+  const { hasPermission } = useContext(AuthContext);
   const [params, setParams] = useSearchParams();
   const urlStatus = params.get('status');
   const status = FILTER_KEYS.includes(urlStatus) ? urlStatus : 'all';
@@ -231,7 +233,7 @@ export default function Offers() {
 
       <Pager page={page} pages={data.pages} onPage={setPage} />
 
-      <OfferSettings />
+      {hasPermission('settings.manage') && <OfferSettings />}
     </PageShell>
   );
 }

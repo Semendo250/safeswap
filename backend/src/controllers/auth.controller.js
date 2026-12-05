@@ -8,6 +8,7 @@ const { normalizeKenyanPhone } = require('../utils/phone');
 const { generateOtp, storeOtp, verifyOtp, sendOtpEmail, isUniversityEmail } = require('../utils/otp');
 const { notifyAdmins } = require('../utils/notify');
 const { getReferralSettings } = require('../utils/referralSettings');
+const { permissionsFor } = require('../utils/adminPermissions');
 
 const PHONE_ERROR = 'Enter a valid Kenyan phone number, e.g. 0712 345 678';
 const PHONE_TAKEN = 'This phone number is already registered to another account';
@@ -56,11 +57,15 @@ function cleanRegNo(value) {
 }
 
 function publicUser(user) {
+  const isAdmin = user.role === 'admin';
   return {
     id: user._id,
     fullName: user.fullName,
     email: user.email,
     role: user.role,
+    // Computed from the same map the server enforces, so the menu can never disagree with the API
+    adminRole: isAdmin ? user.adminRole || '' : '',
+    permissions: isAdmin ? permissionsFor(user.adminRole) : [],
     trustScore: user.trustScore,
     verificationPath: user.verificationPath,
     emailVerified: user.emailVerified,
@@ -70,7 +75,6 @@ function publicUser(user) {
     profilePicture: user.profilePicture || '',
   };
 }
-
 async function discardUpload(file) {
   if (!file?.filename) return;
   try {

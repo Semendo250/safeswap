@@ -4,6 +4,7 @@ const { findAdminAnswer, buildAdminKnowledgeText } = require('../utils/adminKnow
 const { handleAdminData } = require('../utils/adminTools');
 const { feeReply } = require('../utils/feeInfo');
 const { logEvent } = require('../utils/assistantLog');
+const { ROLES } = require('../utils/adminPermissions');
 
 const MAX_MESSAGE = 500;
 const MAX_HISTORY = 6;
@@ -175,7 +176,7 @@ exports.chat = async (req, res) => {
     return res.status(400).json({ error: `Message is too long (max ${MAX_MESSAGE} characters).` });
   }
   // Decided on the server from the verified login token, never from anything the browser claims
-  const isAdmin = !!req.user && req.user.role === 'admin';
+  const isAdmin = !!req.user && req.user.role === 'admin' && ROLES.includes(req.user.adminRole);
   const loggedIn = !!req.user;
   const history = sanitizeHistory(req.body?.history);
     const lang = req.body?.lang === 'sw' ? 'sw' : 'en';
@@ -194,7 +195,7 @@ exports.chat = async (req, res) => {
 
   // Admin only: live data straight from the database (never sent to the AI)
   if (isAdmin) {
-    const data = await handleAdminData(message);
+    const data = await handleAdminData(message, req.user);
     if (data) return res.json({ reply: data.reply, links: data.links || [], source: 'data', admin: true });
   }
 

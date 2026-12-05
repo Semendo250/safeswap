@@ -123,6 +123,7 @@ const ICON_PATHS = {
       <path d="m21 21-4.3-4.3" />
     </>
   ),
+  shield: <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z" />,
   logout: (
     <>
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -150,30 +151,31 @@ function Icon({ name, size = 18 }) {
   );
 }
 
+// perm = the permission that shows this card. The server still enforces every one of them.
 const ADMIN_LINKS = [
-  { to: '/admin', label: 'Dashboard', icon: 'dashboard' },
-  { to: '/admin/users', label: 'Users', icon: 'users' },
-  { to: '/admin/verification', label: 'Verification queue', icon: 'idcard' },
-  { to: '/admin/listings', label: 'All listings', icon: 'listings' },
-    { to: '/admin/listing-stats', label: 'Listing stats', icon: 'finance' },
-  { to: '/admin/requests', label: 'Requests', icon: 'requests' },
-  { to: '/admin/flagged', label: 'Flagged queue', icon: 'flag' },
-  { to: '/admin/reports', label: 'Reports', icon: 'alert' },
-  { to: '/admin/payments', label: 'Payments', icon: 'payments' },
-  { to: '/admin/finance', label: 'Finance', icon: 'finance' },
-  { to: '/admin/offers', label: 'Offers', icon: 'offers' },
-  { to: '/admin/reviews', label: 'Reviews', icon: 'star' },
-  { to: '/admin/blacklist', label: 'IMEI blacklist', icon: 'block' },
-  { to: '/admin/blocks', label: 'Blocks', icon: 'userx' },
-  { to: '/admin/disputes', label: 'Complaints', icon: 'complaints' },
-  { to: '/admin/broadcast', label: 'Broadcast', icon: 'broadcast' },
-  { to: '/admin/safe-zones', label: 'Meetup spots', icon: 'pin' },
-  { to: '/admin/activity', label: 'Activity log', icon: 'history' },
-    { to: '/admin/handovers', label: 'Handovers', icon: 'idcard' },
-    { to: '/admin/assistant', label: 'Assistant', icon: 'chat' },
-      { to: '/admin/referrals', label: 'Referrals', icon: 'users' },
+  { to: '/admin', label: 'Dashboard', icon: 'dashboard', perm: 'dashboard.view' },
+  { to: '/admin/users', label: 'Users', icon: 'users', perm: 'users.manage' },
+  { to: '/admin/verification', label: 'Verification queue', icon: 'idcard', perm: 'verification.manage' },
+  { to: '/admin/listings', label: 'All listings', icon: 'listings', perm: 'listings.manage' },
+  { to: '/admin/listing-stats', label: 'Listing stats', icon: 'finance', perm: 'listingstats.view' },
+  { to: '/admin/requests', label: 'Requests', icon: 'requests', perm: 'requests.manage' },
+  { to: '/admin/flagged', label: 'Flagged queue', icon: 'flag', perm: 'listings.manage' },
+  { to: '/admin/reports', label: 'Reports', icon: 'alert', perm: 'reports.manage' },
+  { to: '/admin/payments', label: 'Payments', icon: 'payments', perm: 'payments.view' },
+  { to: '/admin/finance', label: 'Finance', icon: 'finance', perm: 'finance.view' },
+  { to: '/admin/offers', label: 'Offers', icon: 'offers', perm: 'offers.view' },
+  { to: '/admin/reviews', label: 'Reviews', icon: 'star', perm: 'reports.manage' },
+  { to: '/admin/blacklist', label: 'IMEI blacklist', icon: 'block', perm: 'blacklist.manage' },
+  { to: '/admin/blocks', label: 'Blocks', icon: 'userx', perm: 'reports.manage' },
+  { to: '/admin/disputes', label: 'Complaints', icon: 'complaints', perm: 'complaints.manage' },
+  { to: '/admin/broadcast', label: 'Broadcast', icon: 'broadcast', perm: 'broadcast.manage' },
+  { to: '/admin/safe-zones', label: 'Meetup spots', icon: 'pin', perm: 'safezones.manage' },
+  { to: '/admin/activity', label: 'Activity log', icon: 'history', perm: 'audit.view' },
+  { to: '/admin/handovers', label: 'Handovers', icon: 'idcard', perm: 'handovers.view' },
+  { to: '/admin/assistant', label: 'Assistant', icon: 'chat', perm: 'assistant.stats' },
+  { to: '/admin/referrals', label: 'Referrals', icon: 'users', perm: 'referrals.manage' },
+  { to: '/admin/admins', label: 'Admins', icon: 'shield', perm: 'admins.manage' },
 ];
-
 // How many items are waiting on each admin page (0 shows no badge)
 function badgeCount(to, d) {
   if (!d) return 0;
@@ -203,7 +205,7 @@ function MessagesLink({ count, active }) {
 
 export default function Navbar() {
   const { theme, toggleTheme } = useContext(ThemeContext);
-  const { user, logout } = useContext(AuthContext);
+  const { user, logout, hasPermission } = useContext(AuthContext);
   const navigate = useNavigate();
   const location = useLocation();
   const navRef = useRef(null);
@@ -483,7 +485,7 @@ export default function Navbar() {
             {adminMenuOpen && (
               <div style={adminDropdownStyle}>
                 <div className="sw-admin-grid">
-                  {ADMIN_LINKS.map((item) => {
+                  {ADMIN_LINKS.filter((item) => !item.perm || hasPermission(item.perm)).map((item) => {
                     const active = location.pathname === item.to;
                     const n = badgeCount(item.to, attention);
                     return (

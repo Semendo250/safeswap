@@ -33,6 +33,7 @@ const notificationSchema = new mongoose.Schema(
         'request_response',
         'request_removed',
         'request_reposted',
+        'admin_role',
       ],
       required: true,
     },

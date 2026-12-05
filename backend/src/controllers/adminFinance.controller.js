@@ -181,6 +181,59 @@ function describeChanges(before, after) {
   return out;
 }
 
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
+// Writes the activity log entry and THROWS if it cannot be saved. Called BEFORE the action.
+function logActionStrict(req, action, { targetType = 'payment', targetId, summary, reason, meta } = {}) {
+  return AuditLog.create({
+    admin: req.user._id,
+    adminName: req.user.fullName,
+    action,
+    targetType,
+    targetId: targetId ? String(targetId) : undefined,
+    summary,
+    reason: reason || undefined,
+    meta,
+  });
+}
+
+async function markLogFailed(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
+
+// After re-pricing unsent payouts, puts the real count in the fee log entry
+async function finishFeeLog(entry, applyToDue, updated) {
+  if (!applyToDue) return;
+  try {
+    const doc = await AuditLog.findById(entry._id).select('summary').lean();
+    if (!doc) return;
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      {
+        $set: {
+          summary: String(doc.summary).replace(
+            ' (applying to unsent payouts)',
+            ` (also applied to ${updated} unsent payout${updated === 1 ? '' : 's'})`
+          ),
+          'meta.updated': updated,
+        },
+      }
+    );
+  } catch (err) {
+    console.error('Audit log update failed:', err.message);
+  }
+}
+
+// Used where the old best-effort log call is replaced by the strict one above
+async function noLog() {}
+
 const SETTLEMENT_POPULATE = [
   { path: 'payment', select: 'checkoutRequestId mpesaReceipt phone status amount askingPrice' },
   { path: 'listing', select: 'title category' },
@@ -696,7 +749,29 @@ async function setFee(req, res) {
       return res.status(400).json({ error: 'Those are already the current fees' });
     }
 
-    await setFeeRates(rates);
+    // Record it in the activity log FIRST. If that fails, no fee is changed.
+    const shownFirst = changes.slice(0, 8).join('; ');
+    const moreFirst = changes.length > 8 ? ` and ${changes.length - 8} more` : '';
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'settings.fee_rate', {
+        targetType: 'settings',
+        summary: `Fees changed${changes.length ? `: ${shownFirst}${moreFirst}` : ''}${
+          applyToDue ? ' (applying to unsent payouts)' : ''
+        }`,
+        reason,
+        meta: { from: before, to: rates, applyToDue },
+      });
+    } catch (err) {
+      console.error('Audit log failed, fees not changed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+    try {
+      await setFeeRates(rates);
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
 
     // Optionally re-price payouts that have not been sent yet (rows already sent never change)
     let updated = 0;
@@ -726,7 +801,7 @@ async function setFee(req, res) {
 
     const shown = changes.slice(0, 8).join('; ');
     const more = changes.length > 8 ? ` and ${changes.length - 8} more` : '';
-    await logAction(req, 'settings.fee_rate', {
+    await finishFeeLog(logEntry, applyToDue, updated, {
       targetType: 'settings',
       summary: `Fees changed${changes.length ? `: ${shown}${more}` : ''}${
         applyToDue ? ` (also applied to ${updated} unsent payout${updated === 1 ? '' : 's'})` : ''
@@ -770,6 +845,20 @@ async function undoPaid(req, res) {
     }
 
     const previousCode = s.reference;
+
+    // Record it in the activity log FIRST. If that fails, nothing is changed.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'payment.settlement_undo', {
+        targetId: s.payment,
+        summary: `Moved a ${s.type} of KES ${s.net} back to "to send"${previousCode ? ` (was code ${previousCode})` : ''}`,
+        reason,
+        meta: { settlementId: s._id, previousCode: previousCode || null },
+      });
+    } catch (err) {
+      console.error('Audit log failed, undo not done:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
     const done = await Settlement.findOneAndUpdate(
       { _id: s._id, status: 'paid' },
       {
@@ -778,9 +867,12 @@ async function undoPaid(req, res) {
       },
       { new: true }
     );
-    if (!done) return res.status(409).json({ error: 'This record changed. Refresh and try again.' });
+    if (!done) {
+      await markLogFailed(logEntry, 'record changed');
+      return res.status(409).json({ error: 'This record changed. Refresh and try again.' });
+    }
 
-    await logAction(req, 'payment.settlement_undo', {
+    await noLog(req, 'payment.settlement_undo', {
       targetId: done.payment,
       summary: `Moved a ${done.type} of KES ${done.net} back to "to send"${previousCode ? ` (was code ${previousCode})` : ''}`,
       reason,

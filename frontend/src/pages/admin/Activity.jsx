@@ -45,8 +45,23 @@ const ACTION_LABEL = {
   'report.uphold': 'Report upheld',
   'report.dismiss': 'Report dismissed',
   'review.delete': 'Review deleted',
+  'verification.approve_all': 'Verification queue approved in bulk',
+  'request.remove': 'Buy request removed',
+  'request.restore': 'Buy request restored',
     'settings.handover': 'Handover settings changed',
       'settings.referral': 'Referral settings changed',
+  'admin.role_grant': 'Admin added',
+  'admin.role_change': 'Admin role changed',
+  'admin.role_revoke': 'Admin access revoked',
+  'payment.payout_sent': 'Payout receipt added',
+  'payment.refund_sent': 'Refund receipt added',
+  'payment.settlement_undo': 'Moved back to "to send"',
+  'payment.transfer_started': 'M-Pesa send started',
+  'payment.transfer_failed': 'M-Pesa send failed',
+  'payment.transfer_reset': 'M-Pesa send reset',
+  'settings.fee_rate': 'Fee rates changed',
+  'user.verify_all': 'Waiting accounts approved in bulk',
+  'export.finance': 'Finance exported',
 };
 
 const CATEGORIES = [
@@ -63,6 +78,8 @@ const CATEGORIES = [
   ['settings', 'Settings'],
   ['report', 'Reports'],
   ['review', 'Reviews'],
+  ['request', 'Buy requests'],
+  ['admin', 'Admins (roles)'],
 ];
 
 // A readable label for an action code. Unknown codes are tidied up instead of shown raw.
@@ -78,6 +95,8 @@ function actionTone(action) {
   const a = String(action || '');
   if (/\.(ban|delete|remove|reject)$/.test(a)) return 'warning';
   if (/\.(approve|verify|unban)$/.test(a)) return 'success';
+  if (a === 'admin.role_revoke') return 'warning';
+  if (a.startsWith('admin.')) return 'gold';
   if (a.startsWith('payment.')) return 'gold';
   return 'teal';
 }

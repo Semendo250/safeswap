@@ -5,6 +5,7 @@ const Payment = require('../models/Payment');
 const Dispute = require('../models/Dispute');
 const Offer = require('../models/Offer');
 const { findOfferFlags, countOfferFlags } = require('../utils/offerFlags');
+const { hasPermission } = require('../utils/adminPermissions');
 
 // Kenya is UTC+3 all year (no daylight saving), so "today" for the admin means Nairobi time
 const TZ = '+03:00';
@@ -37,8 +38,19 @@ function amountStages() {
 }
 
 // GET /api/admin/needs-attention
+// GET /api/admin/needs-attention
+// Only counts what the asking admin's role is allowed to see. Everything else comes back as 0.
 async function getNeedsAttention(req, res) {
   try {
+    const can = (...perms) => perms.some((p) => hasPermission(req.user, p));
+    const seeListings = can('listings.manage');
+    const seeReports = can('reports.manage');
+    const seeVerification = can('verification.manage');
+    const seeMoney = can('finance.view', 'payments.view');
+    const seeDisputes = can('complaints.manage');
+    const seeOffers = can('offers.view');
+    const zero = () => Promise.resolve(0);
+
     const now = Date.now();
     const threeDaysAgo = new Date(now - 3 * DAY_MS);
     const thirtyMinAgo = new Date(now - 30 * 60 * 1000);
@@ -53,27 +65,33 @@ async function getNeedsAttention(req, res) {
       openDisputes,
       reviewPayments,
     ] = await Promise.all([
-      Listing.countDocuments({ status: 'under_review' }),
-      Report.countDocuments({ status: 'pending' }),
-      User.countDocuments({
-        verificationPath: 'fallback',
-        fallbackApproved: false,
-        fallbackRejected: { $ne: true },
-      }),
-      Payment.countDocuments({ status: 'held' }),
-      Payment.countDocuments({ status: 'held', updatedAt: { $lt: threeDaysAgo } }),
-      Payment.countDocuments({ status: 'pending', createdAt: { $lt: thirtyMinAgo } }),
-      Dispute.countDocuments({
-        $or: [{ status: 'open' }, { status: 'in_progress', lastMessageFrom: 'student' }],
-      }),
-      Payment.countDocuments({ needsReview: true }),
+      seeListings ? Listing.countDocuments({ status: 'under_review' }) : zero(),
+      seeReports ? Report.countDocuments({ status: 'pending' }) : zero(),
+      seeVerification
+        ? User.countDocuments({
+            verificationPath: 'fallback',
+            fallbackApproved: false,
+            fallbackRejected: { $ne: true },
+          })
+        : zero(),
+      seeMoney ? Payment.countDocuments({ status: 'held' }) : zero(),
+      seeMoney ? Payment.countDocuments({ status: 'held', updatedAt: { $lt: threeDaysAgo } }) : zero(),
+      seeMoney ? Payment.countDocuments({ status: 'pending', createdAt: { $lt: thirtyMinAgo } }) : zero(),
+      seeDisputes
+        ? Dispute.countDocuments({
+            $or: [{ status: 'open' }, { status: 'in_progress', lastMessageFrom: 'student' }],
+          })
+        : zero(),
+      seeMoney ? Payment.countDocuments({ needsReview: true }) : zero(),
     ]);
 
     let offerFlags = 0;
-    try {
-      offerFlags = countOfferFlags(await findOfferFlags());
-    } catch (e) {
-      console.error('offer flags failed:', e.message);
+    if (seeOffers) {
+      try {
+        offerFlags = countOfferFlags(await findOfferFlags());
+      } catch (e) {
+        console.error('offer flags failed:', e.message);
+      }
     }
 
     res.json({
@@ -91,7 +109,6 @@ async function getNeedsAttention(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
-
 // GET /api/admin/money-overview
 async function getMoneyOverview(req, res) {
   try {
@@ -169,13 +186,20 @@ async function getTrends(req, res) {
     const listings = new Map(listingRows.map((r) => [r._id, r.count]));
     const paid = new Map(paidRows.map((r) => [r._id, r]));
 
-    const series = keys.map((date) => ({
-      date,
-      signups: signups.get(date) || 0,
-      listings: listings.get(date) || 0,
-      paidCount: paid.get(date)?.count || 0,
-      paidAmount: paid.get(date)?.amount || 0,
-    }));
+    // Money figures only go to roles that may see money
+    const seeMoney = hasPermission(req.user, 'finance.view') || hasPermission(req.user, 'payments.view');
+    const series = keys.map((date) => {
+      const row = {
+        date,
+        signups: signups.get(date) || 0,
+        listings: listings.get(date) || 0,
+      };
+      if (seeMoney) {
+        row.paidCount = paid.get(date)?.count || 0;
+        row.paidAmount = paid.get(date)?.amount || 0;
+      }
+      return row;
+    });
 
     res.json({ days, series });
   } catch (err) {

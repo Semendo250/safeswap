@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useContext, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import RefreshButton from '../../components/admin/RefreshButton';
+import { AuthContext } from '../../context/AuthContext';
 import { SkStats, SkList } from '../../components/Skeleton';
 import {
   getFinanceOverview,
@@ -434,7 +435,7 @@ function FeeDialog({ current, buckets, onCancel, onDone }) {
 }
 
 
-function SettlementCard({ s, b2c, onSend, onPay, onUndo, onReset, onRemoveReceipt }) {
+function SettlementCard({ s, b2c, maySend, mayManage, onSend, onPay, onUndo, onReset, onRemoveReceipt }) {
   const isRefund = s.type === 'refund';
   const isDue = s.status === 'due';
   const waiting = isDue ? daysSince(s.eventAt) : 0;
@@ -447,7 +448,7 @@ function SettlementCard({ s, b2c, onSend, onPay, onUndo, onReset, onRemoveReceip
   const failed = isDue && t.state === 'failed';
   const sendingMins = sending && t.initiatedAt ? Math.floor((Date.now() - new Date(t.initiatedAt).getTime()) / 60000) : 0;
   const stuck = sending && sendingMins >= 5;
-  const canSend = isDue && !sending && b2c && b2c.ready && b2c.env === 'production';
+  const canSend = maySend && isDue && !sending && b2c && b2c.ready && b2c.env === 'production';
 
   const sale =
     s.askingPrice && s.askingPrice > s.gross
@@ -508,17 +509,21 @@ function SettlementCard({ s, b2c, onSend, onPay, onUndo, onReset, onRemoveReceip
             </button>
           )}
           {isDue && (!sending || stuck) && (
-            <button type="button" onClick={onPay} style={btn(canSend ? 'outline' : 'primary')}>
+            <button
+              type="button"
+              onClick={onPay}
+              style={btn(canSend ? 'outline' : 'primary', mayManage ? undefined : { display: 'none' })}
+            >
               Add receipt
             </button>
           )}
           {(stuck || failed) && (
-            <button type="button" onClick={onReset} style={btn('outline')}>
+            <button type="button" onClick={onReset} style={btn('outline', maySend ? undefined : { display: 'none' })}>
               Reset
             </button>
           )}
                     {!isDue && s.via !== 'mpesa' && s.receipts.length === 0 && (
-            <button type="button" onClick={onUndo} style={btn('outline')}>
+            <button type="button" onClick={onUndo} style={btn('outline', maySend ? undefined : { display: 'none' })}>
               Undo
             </button>
           )}
@@ -579,7 +584,11 @@ function SettlementCard({ s, b2c, onSend, onPay, onUndo, onReset, onRemoveReceip
                   <p style={{ margin: '6px 0 0', wordBreak: 'break-word' }}>{r.rawText}</p>
                 </details>
               )}
-              <button type="button" onClick={() => onRemoveReceipt(r)} style={btn('outline')}>
+              <button
+                type="button"
+                onClick={() => onRemoveReceipt(r)}
+                style={btn('outline', mayManage ? undefined : { display: 'none' })}
+              >
                 Remove receipt
               </button>
             </div>
@@ -635,6 +644,10 @@ function HeldCard({ p }) {
 // ---------- page ----------
 
 export default function Finance() {
+  const { hasPermission } = useContext(AuthContext);
+  const canSend = hasPermission('finance.send');
+  const canManage = hasPermission('finance.manage');
+  const canFees = hasPermission('finance.fees');
   const [overview, setOverview] = useState(null);
   const [overviewError, setOverviewError] = useState('');
   const [updatedAt, setUpdatedAt] = useState(null);
@@ -679,7 +692,11 @@ export default function Finance() {
   const [paying, setPaying] = useState(null);
   const [undoing, setUndoing] = useState(null);
     const [removing, setRemoving] = useState(null);
-  const [feeOpen, setFeeOpen] = useState(false);
+  const [feeOpenState, setFeeOpenState] = useState(false);
+  const feeOpen = canFees && feeOpenState;
+  const setFeeOpen = (v) => {
+    if (canFees) setFeeOpenState(v);
+  };
     const [refreshing, setRefreshing] = useState(false);
     const [sendTarget, setSendTarget] = useState(null);
   const [resetTarget, setResetTarget] = useState(null);
@@ -987,7 +1004,7 @@ export default function Finance() {
                                     <div className="fin-hero-sub">
                     {money(o.fees.last30)} in the last 30 days. Another {money(o.fees.expected)} is expected when the
                     held money is released. Rates: phones {rangeText(o.feeRates.phone)}, other items{' '}
-                    {rangeText(o.feeRates.general)}. Tap to change the rates.
+                    {rangeText(o.feeRates.general)}.{canFees ? ' Tap to change the rates.' : ''}
                   </div>
                 </div>
               </Clickable>
@@ -1012,7 +1029,7 @@ export default function Finance() {
           )}
                     <Clickable onClick={() => setFeeOpen(true)}>
             <div className="fin-card" style={{ marginTop: 12 }}>
-              <div className="fin-stat-label">Fee rates by agreed price (tap to change)</div>
+              <div className="fin-stat-label">Fee rates by agreed price{canFees ? ' (tap to change)' : ''}</div>
               <div className="fin-rates">
                 <span className="fin-rates-head">Agreed price</span>
                 <span className="fin-rates-head fin-rates-num">Phones</span>

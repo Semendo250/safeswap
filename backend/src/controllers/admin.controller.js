@@ -68,6 +68,79 @@ async function logAction(req, action, { targetType, targetId, summary, reason, m
   }
 }
 
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
+
+// Writes the activity log entry and THROWS if it cannot be saved. Called BEFORE the action.
+function logActionStrict(req, action, { targetType, targetId, summary, reason, meta } = {}) {
+  return AuditLog.create({
+    admin: req.user._id,
+    adminName: req.user.fullName,
+    action,
+    targetType,
+    targetId: targetId ? String(targetId) : undefined,
+    summary,
+    reason: reason || undefined,
+    meta,
+  });
+}
+
+async function markLogFailed(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as not saved:', err.message);
+  }
+}
+
+// After a status change succeeds, adds what the listing ended up as to the log entry
+async function finishPaymentLog(entry, listing) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { 'meta.listingStatusAfter': listing ? listing.status : null } }
+    );
+  } catch (err) {
+    console.error('Audit log update failed:', err.message);
+  }
+}
+
+// For actions that run in several steps: says the action may be only partly done
+// Logs first, then runs the change. If the log can't be saved it sends the 503 itself and returns null.
+async function logThen(req, res, action, info, work) {
+  let entry;
+  try {
+    entry = await logActionStrict(req, action, info);
+  } catch (err) {
+    console.error('Audit log failed, nothing changed:', err.message);
+    res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    return null;
+  }
+  try {
+    const result = await work();
+    return { entry, result };
+  } catch (err) {
+    await markLogFailed(entry, 'error');
+    throw err;
+  }
+}
+
+// The old best-effort log call is switched off where the strict one now runs
+async function noLog() {}
+
+async function markLogIncomplete(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `INCOMPLETE (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as incomplete:', err.message);
+  }
+}
+
 const PAYMENT_POPULATE = [
   {
     path: 'listing',
@@ -245,46 +318,71 @@ async function setUserBan(req, res) {
       return res.json({ ok: true, isBanned: banned, hiddenListings: 0, keptListings: 0 });
     }
 
-    await User.updateOne({ _id: user._id }, { isBanned: banned });
+    // Record it in the activity log FIRST. If that fails, nothing is changed.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, banned ? 'user.ban' : 'user.unban', {
+        targetType: 'user',
+        targetId: user._id,
+        summary: `${banned ? 'Banned' : 'Unbanned'} ${user.fullName} (${user.email})`,
+        reason,
+      });
+    } catch (err) {
+      console.error('Audit log failed, ban not changed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
+    try {
+      await User.updateOne({ _id: user._id }, { isBanned: banned });
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
 
     let hidden = 0;
     let kept = 0;
     if (banned) {
-      const listings = await Listing.find({
-        seller: user._id,
-        status: { $in: ['active', 'under_review'] },
-      })
-        .select('_id')
-        .lean();
-      const listingIds = listings.map((l) => l._id);
-      if (listingIds.length) {
-        const heldRows = await Payment.find({ listing: { $in: listingIds }, status: 'held' })
-          .select('listing')
+      try {
+        const listings = await Listing.find({
+          seller: user._id,
+          status: { $in: ['active', 'under_review'] },
+        })
+          .select('_id')
           .lean();
-        const heldSet = new Set(heldRows.map((p) => p.listing.toString()));
-        const toHide = listingIds.filter((lid) => !heldSet.has(lid.toString()));
-        kept = listingIds.length - toHide.length;
-        if (toHide.length) {
-          await Listing.updateMany({ _id: { $in: toHide } }, { status: 'removed' });
-          hidden = toHide.length;
+        const listingIds = listings.map((l) => l._id);
+        if (listingIds.length) {
+          const heldRows = await Payment.find({ listing: { $in: listingIds }, status: 'held' })
+            .select('listing')
+            .lean();
+          const heldSet = new Set(heldRows.map((p) => p.listing.toString()));
+          const toHide = listingIds.filter((lid) => !heldSet.has(lid.toString()));
+          kept = listingIds.length - toHide.length;
+          if (toHide.length) {
+            await Listing.updateMany({ _id: { $in: toHide } }, { status: 'removed' });
+            hidden = toHide.length;
+          }
         }
+      } catch (err) {
+        // The user is banned, but hiding their listings did not finish
+        await markLogIncomplete(logEntry, 'user banned, listings not all hidden');
+        throw err;
       }
     }
 
-    await logAction(req, banned ? 'user.ban' : 'user.unban', {
-      targetType: 'user',
-      targetId: user._id,
-      summary: `${banned ? 'Banned' : 'Unbanned'} ${user.fullName} (${user.email})`,
-      reason,
-      meta: { hiddenListings: hidden, keptListings: kept },
-    });
+    try {
+      await AuditLog.updateOne(
+        { _id: logEntry._id },
+        { $set: { 'meta.hiddenListings': hidden, 'meta.keptListings': kept } }
+      );
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     res.json({ ok: true, isBanned: banned, hiddenListings: hidden, keptListings: kept });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 }
-
 // PATCH /api/admin/users/:id/verify - marks the email as verified manually
 async function verifyUserEmail(req, res) {
   try {
@@ -294,8 +392,20 @@ async function verifyUserEmail(req, res) {
     if (!user) return res.status(404).json({ error: 'User not found' });
     if (user.emailVerified) return res.json({ ok: true, alreadyVerified: true });
 
-    await User.updateOne({ _id: user._id }, { emailVerified: true });
-    await logAction(req, 'user.verify', {
+    const done = await logThen(
+      req,
+      res,
+      'user.verify',
+      {
+        targetType: 'user',
+        targetId: user._id,
+        summary: `Marked ${user.fullName} (${user.email}) as email verified`,
+        reason: bodyReason(req),
+      },
+      () => User.updateOne({ _id: user._id }, { emailVerified: true })
+    );
+    if (!done) return;
+    await noLog(req, 'user.verify', {
       targetType: 'user',
       targetId: user._id,
       summary: `Marked ${user.fullName} (${user.email}) as email verified`,
@@ -331,14 +441,40 @@ async function verifyAllWaiting(req, res) {
     if (!users.length) return res.json({ ok: true, approved: 0, skipped });
 
     const ids = users.map((u) => u._id);
-    const result = await User.updateMany({ _id: { $in: ids }, ...WAITING_FILTER }, { emailVerified: true });
-    const approved = result.modifiedCount || 0;
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'user.verify_all', {
+        targetType: 'user',
+        summary: `Approving up to ${ids.length} waiting account${ids.length === 1 ? '' : 's'} at once`,
+        meta: { expected: ids.length, skippedNeedingIdCheck: skipped },
+      });
+    } catch (err) {
+      console.error('Audit log failed, accounts not approved:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await logAction(req, 'user.verify_all', {
-      targetType: 'user',
-      summary: `Approved ${approved} waiting account${approved === 1 ? '' : 's'} at once`,
-      meta: { approved, skippedNeedingIdCheck: skipped },
-    });
+    let approved = 0;
+    try {
+      const result = await User.updateMany({ _id: { $in: ids }, ...WAITING_FILTER }, { emailVerified: true });
+      approved = result.modifiedCount || 0;
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
+
+    try {
+      await AuditLog.updateOne(
+        { _id: logEntry._id },
+        {
+          $set: {
+            summary: `Approved ${approved} waiting account${approved === 1 ? '' : 's'} at once`,
+            'meta.approved': approved,
+          },
+        }
+      );
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     // Tell each user they can log in, a few at a time
     for (let i = 0; i < ids.length; i += 20) {
@@ -393,34 +529,47 @@ async function deleteUser(req, res) {
       });
     }
 
-    const reviewedSellers = await Review.distinct('seller', { reviewer: user._id });
+    // Record it in the activity log FIRST. If that fails, nothing is deleted.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'user.delete', {
+        targetType: 'user',
+        targetId: id,
+        summary: `Deleted ${user.fullName} (${user.email})`,
+        reason,
+        meta: { listingsDeleted: listingIds.length },
+      });
+    } catch (err) {
+      console.error('Audit log failed, user not deleted:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await Promise.all([
-      Message.deleteMany({
-        $or: [{ sender: user._id }, { receiver: user._id }, { listing: { $in: listingIds } }],
-      }),
-      Report.deleteMany({
-        $or: [{ reportedBy: user._id }, { listing: { $in: listingIds } }],
-      }),
-      Offer.deleteMany({
-        $or: [{ buyer: user._id }, { seller: user._id }, { listing: { $in: listingIds } }],
-      }),
-      Review.deleteMany({ $or: [{ seller: user._id }, { reviewer: user._id }] }),
-      Favorite.deleteMany({ $or: [{ user: user._id }, { listing: { $in: listingIds } }] }),
-      Block.deleteMany({ $or: [{ blocker: user._id }, { blocked: user._id }] }),
-      Listing.deleteMany({ seller: user._id }),
-      PasswordResetToken.deleteMany({ email: user.email }),
-    ]);
-    await user.deleteOne();
-    for (const sid of reviewedSellers) await refreshSellerRating(sid);
+    try {
+      const reviewedSellers = await Review.distinct('seller', { reviewer: user._id });
 
-    await logAction(req, 'user.delete', {
-      targetType: 'user',
-      targetId: id,
-      summary: `Deleted ${user.fullName} (${user.email})`,
-      reason,
-      meta: { listingsDeleted: listingIds.length },
-    });
+      await Promise.all([
+        Message.deleteMany({
+          $or: [{ sender: user._id }, { receiver: user._id }, { listing: { $in: listingIds } }],
+        }),
+        Report.deleteMany({
+          $or: [{ reportedBy: user._id }, { listing: { $in: listingIds } }],
+        }),
+        Offer.deleteMany({
+          $or: [{ buyer: user._id }, { seller: user._id }, { listing: { $in: listingIds } }],
+        }),
+        Review.deleteMany({ $or: [{ seller: user._id }, { reviewer: user._id }] }),
+        Favorite.deleteMany({ $or: [{ user: user._id }, { listing: { $in: listingIds } }] }),
+        Block.deleteMany({ $or: [{ blocker: user._id }, { blocked: user._id }] }),
+        Listing.deleteMany({ seller: user._id }),
+        PasswordResetToken.deleteMany({ email: user.email }),
+      ]);
+      await user.deleteOne();
+      for (const sid of reviewedSellers) await refreshSellerRating(sid);
+    } catch (err) {
+      // Several steps ran, so part of this person's data may already be gone
+      await markLogIncomplete(logEntry, 'delete did not finish, check this user');
+      throw err;
+    }
 
     res.json({ ok: true });
   } catch (err) {
@@ -506,10 +655,24 @@ async function approveListing(req, res) {
     }
 
     const wasAlreadyActive = listing.status === 'active';
-    listing.status = 'active';
-    await listing.save();
+    const done = await logThen(
+      req,
+      res,
+      'listing.approve',
+      {
+        targetType: 'listing',
+        targetId: listing._id,
+        summary: `Approved listing "${listing.title}"`,
+        reason: bodyReason(req),
+      },
+      async () => {
+        listing.status = 'active';
+        await listing.save();
+      }
+    );
+    if (!done) return;
 
-    await logAction(req, 'listing.approve', {
+    await noLog(req, 'listing.approve', {
       targetType: 'listing',
       targetId: listing._id,
       summary: `Approved listing "${listing.title}"`,
@@ -549,8 +712,22 @@ async function removeListing(req, res) {
     }
 
     const wasUnderReview = listing.status === 'under_review';
-    listing.status = 'removed';
-    await listing.save();
+    const done = await logThen(
+      req,
+      res,
+      'listing.remove',
+      {
+        targetType: 'listing',
+        targetId: listing._id,
+        summary: `Removed listing "${listing.title}"`,
+        reason: bodyReason(req),
+      },
+      async () => {
+        listing.status = 'removed';
+        await listing.save();
+      }
+    );
+    if (!done) return;
 
     await Report.updateMany(
       { listing: listing._id, status: 'pending' },
@@ -563,7 +740,7 @@ async function removeListing(req, res) {
       await seller.save();
     }
 
-    await logAction(req, 'listing.remove', {
+    await noLog(req, 'listing.remove', {
       targetType: 'listing',
       targetId: listing._id,
       summary: `Removed listing "${listing.title}"`,
@@ -622,15 +799,19 @@ async function approveFallbackVerification(req, res) {
     if (!user) return res.status(404).json({ error: 'User not found' });
 
     // emailVerified is what login checks, so approving here also lets them log in
-    await User.updateOne(
-      { _id: user._id },
-      { fallbackApproved: true, fallbackRejected: false, emailVerified: true }
+    const done = await logThen(
+      req,
+      res,
+      'verification.approve',
+      {
+        targetType: 'user',
+        targetId: user._id,
+        summary: `Approved ID verification for ${user.fullName} (${user.email})`,
+      },
+      () =>
+        User.updateOne({ _id: user._id }, { fallbackApproved: true, fallbackRejected: false, emailVerified: true })
     );
-    await logAction(req, 'verification.approve', {
-      targetType: 'user',
-      targetId: user._id,
-      summary: `Approved ID verification for ${user.fullName} (${user.email})`,
-    });
+    if (!done) return;
 
     await notify({
       userId: user._id,
@@ -654,8 +835,20 @@ async function rejectFallbackVerification(req, res) {
     if (!user) return res.status(404).json({ error: 'User not found' });
     const reason = bodyReason(req);
 
-    await User.updateOne({ _id: user._id }, { fallbackRejected: true, fallbackApproved: false });
-    await logAction(req, 'verification.reject', {
+    const done = await logThen(
+      req,
+      res,
+      'verification.reject',
+      {
+        targetType: 'user',
+        targetId: user._id,
+        summary: `Rejected ID verification for ${user.fullName} (${user.email})`,
+        reason,
+      },
+      () => User.updateOne({ _id: user._id }, { fallbackRejected: true, fallbackApproved: false })
+    );
+    if (!done) return;
+    await noLog(req, 'verification.reject', {
       targetType: 'user',
       targetId: user._id,
       summary: `Rejected ID verification for ${user.fullName} (${user.email})`,
@@ -810,9 +1003,32 @@ async function updatePaymentStatus(req, res) {
       }
     }
 
+    // Record it in the activity log FIRST. If that fails, nothing is changed.
+    const listingForLog = await Listing.findById(payment.listing).select('title').lean();
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'payment.status', {
+        targetType: 'payment',
+        targetId: payment._id,
+        summary: `Payment ${payment.checkoutRequestId}: ${previous} -> ${status}${
+          listingForLog ? ` (listing "${listingForLog.title}")` : ''
+        }`,
+        reason,
+        meta: { from: previous, to: status, listingId: payment.listing },
+      });
+    } catch (err) {
+      console.error('Audit log failed, status not changed:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
     payment.status = status;
     payment.needsReview = false;
-    await payment.save();
+    try {
+      await payment.save();
+    } catch (saveErr) {
+      await markLogFailed(logEntry, 'error');
+      throw saveErr;
+    }
 
     const listing = await Listing.findById(payment.listing);
     let listingJustSold = false;
@@ -829,6 +1045,7 @@ async function updatePaymentStatus(req, res) {
         try {
           await listing.save();
         } catch (saveErr) {
+          await markLogFailed(logEntry, 'listing update failed');
           payment.status = previous;
           await payment.save();
           throw saveErr;
@@ -836,7 +1053,7 @@ async function updatePaymentStatus(req, res) {
       }
     }
 
-    await logAction(req, 'payment.status', {
+    await finishPaymentLog(logEntry, listing, {
       targetType: 'payment',
       targetId: payment._id,
       summary: `Payment ${payment.checkoutRequestId}: ${previous} -> ${status}${

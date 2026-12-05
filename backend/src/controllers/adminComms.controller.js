@@ -5,12 +5,14 @@ const Notification = require('../models/Notification');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { notify, sendPush } = require('../utils/notify');
+const { hasPermission } = require('../utils/adminPermissions');
 
 const SOURCES = ['whatsapp', 'email', 'in_app', 'other', 'admin'];
 const LOG_SOURCES = ['whatsapp', 'email', 'in_app', 'other'];
 const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 const PRIORITIES = ['low', 'normal', 'high'];
 const DONE = ['resolved', 'closed'];
+const LOG_FAILED_MESSAGE = 'Could not record this in the activity log, so nothing was saved. Please try again.';
 
 const isId = (v) => typeof v === 'string' && /^[a-f\d]{24}$/i.test(v);
 
@@ -24,20 +26,45 @@ function pageParams(query, defaultLimit = 15) {
   return { page, limit, skip: (page - 1) * limit };
 }
 
-async function logAction(req, action, targetType, { targetId, summary, meta } = {}) {
+// Writes the activity log entry and THROWS if it cannot be saved. Called BEFORE the change.
+function logActionStrict(req, action, targetType, { targetId, summary, meta } = {}) {
+  return AuditLog.create({
+    admin: req.user._id,
+    adminName: req.user.fullName,
+    action,
+    targetType,
+    targetId: targetId ? String(targetId) : undefined,
+    summary,
+    meta,
+  });
+}
+
+async function markLogFailed(entry, why) {
   try {
-    await AuditLog.create({
-      admin: req.user._id,
-      adminName: req.user.fullName,
-      action,
-      targetType,
-      targetId: targetId ? String(targetId) : undefined,
-      summary,
-      meta,
-    });
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `NOT SAVED (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
   } catch (err) {
-    console.error('Audit log failed:', err.message);
+    console.error('Could not mark the audit entry as not saved:', err.message);
   }
+}
+
+async function markLogIncomplete(entry, why) {
+  try {
+    await AuditLog.updateOne(
+      { _id: entry._id },
+      { $set: { summary: `INCOMPLETE (${why}): ${entry.summary}`, 'meta.failed': true } }
+    );
+  } catch (err) {
+    console.error('Could not mark the audit entry as incomplete:', err.message);
+  }
+}
+
+// An admin a complaint can be assigned to: must be an admin whose role handles complaints
+async function assignableAdmin(id) {
+  const a = await User.findOne({ _id: id, role: 'admin' }).select('_id role adminRole').lean();
+  return a && hasPermission(a, 'complaints.manage') ? a : null;
 }
 
 // ---------- announcements ----------
@@ -98,32 +125,55 @@ async function sendAnnouncement(req, res) {
     const users = await User.find(audienceQuery).select('_id').lean();
     if (!users.length) return res.status(400).json({ error: 'There are no users to send to' });
 
-    const announcement = await Announcement.create({
-      title,
-      body,
-      link: link || undefined,
-      recipientCount: users.length,
-      sentBy: req.user._id,
-      sentByName: req.user.fullName,
-    });
+    // Record it in the activity log FIRST. If that fails, nothing is sent.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'announcement.send', 'announcement', {
+        summary: `Sent announcement "${title}" to ${users.length} users`,
+        meta: { recipientCount: users.length },
+      });
+    } catch (err) {
+      console.error('Audit log failed, announcement not sent:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await Notification.insertMany(
-      users.map((u) => ({
-        user: u._id,
-        type: 'announcement',
+    let announcement;
+    try {
+      announcement = await Announcement.create({
         title,
         body,
         link: link || undefined,
-        meta: { announcementId: String(announcement._id) },
-      })),
-      { ordered: false }
-    );
+        recipientCount: users.length,
+        sentBy: req.user._id,
+        sentByName: req.user.fullName,
+      });
 
-    await logAction(req, 'announcement.send', 'announcement', {
-      targetId: announcement._id,
-      summary: `Sent announcement "${title}" to ${users.length} users`,
-      meta: { recipientCount: users.length },
-    });
+      await Notification.insertMany(
+        users.map((u) => ({
+          user: u._id,
+          type: 'announcement',
+          title,
+          body,
+          link: link || undefined,
+          meta: { announcementId: String(announcement._id) },
+        })),
+        { ordered: false }
+      );
+    } catch (err) {
+      // Clean up anything half-created so students never see a half-sent announcement
+      if (announcement) {
+        await Notification.deleteMany({ type: 'announcement', 'meta.announcementId': String(announcement._id) }).catch(() => {});
+        await Announcement.deleteOne({ _id: announcement._id }).catch(() => {});
+      }
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
+
+    try {
+      await AuditLog.updateOne({ _id: logEntry._id }, { $set: { targetId: String(announcement._id) } });
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     res.status(201).json({ announcement, recipientCount: users.length });
 
@@ -138,6 +188,7 @@ async function sendAnnouncement(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
+
 // DELETE /api/admin/announcements/:id  { reason }
 // Removes the record and pulls the notification out of every student's bell.
 // A push alert already delivered to a phone can't be recalled.
@@ -149,19 +200,46 @@ async function deleteAnnouncement(req, res) {
     const a = await Announcement.findById(req.params.id);
     if (!a) return res.status(404).json({ error: 'Announcement not found' });
 
-    const removed = await Notification.deleteMany({
-      type: 'announcement',
-      'meta.announcementId': String(a._id),
-    });
-    await a.deleteOne();
+    // Record it in the activity log FIRST. If that fails, nothing is deleted.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'announcement.delete', 'announcement', {
+        targetId: a._id,
+        summary: `Deleted announcement "${a.title}"${reason ? `. Reason: ${reason}` : ''}`,
+        meta: { title: a.title, sentByName: a.sentByName || null, recipientCount: a.recipientCount },
+      });
+    } catch (err) {
+      console.error('Audit log failed, announcement not deleted:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await logAction(req, 'announcement.delete', 'announcement', {
-      targetId: a._id,
-      summary: `Deleted announcement "${a.title}" and removed ${removed.deletedCount} bell notifications${
-        reason ? `. Reason: ${reason}` : ''
-      }`,
-      meta: { title: a.title, sentByName: a.sentByName || null, recipientCount: a.recipientCount },
-    });
+    let removed;
+    try {
+      removed = await Notification.deleteMany({
+        type: 'announcement',
+        'meta.announcementId': String(a._id),
+      });
+      await a.deleteOne();
+    } catch (err) {
+      await markLogIncomplete(logEntry, 'delete did not finish, check this announcement');
+      throw err;
+    }
+
+    try {
+      await AuditLog.updateOne(
+        { _id: logEntry._id },
+        {
+          $set: {
+            summary: `Deleted announcement "${a.title}" and removed ${removed.deletedCount} bell notifications${
+              reason ? `. Reason: ${reason}` : ''
+            }`,
+            'meta.removed': removed.deletedCount,
+          },
+        }
+      );
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     res.json({ ok: true, removedNotifications: removed.deletedCount });
   } catch (err) {
@@ -181,7 +259,7 @@ async function loadDispute(id) {
   return Dispute.findById(id).populate(DISPUTE_POPULATE).lean();
 }
 
-// GET /api/admin/admin-list  (admins you can assign a complaint to)
+// GET /api/admin/admin-list  (admins you can assign a complaint to, and the Activity "Done by" filter)
 async function getAdminList(req, res) {
   try {
     const admins = await User.find({ role: 'admin' }).select('fullName').sort({ fullName: 1 }).lean();
@@ -240,7 +318,7 @@ async function createDispute(req, res) {
     if (subject.length < 3 || subject.length > 120) {
       return res.status(400).json({ error: 'Subject must be 3 to 120 characters' });
     }
-        if (!LOG_SOURCES.includes(b.source)) return res.status(400).json({ error: 'Pick where the complaint came from' });
+    if (!LOG_SOURCES.includes(b.source)) return res.status(400).json({ error: 'Pick where the complaint came from' });
 
     let user = null;
     if (userEmail) {
@@ -262,28 +340,55 @@ async function createDispute(req, res) {
     let assignedTo = null;
     if (b.assignedTo) {
       if (!isId(b.assignedTo)) return res.status(400).json({ error: 'Invalid assignee' });
-      const a = await User.findOne({ _id: b.assignedTo, role: 'admin' }).select('_id').lean();
-      if (!a) return res.status(400).json({ error: 'You can only assign to an admin' });
+      const a = await assignableAdmin(b.assignedTo);
+      if (!a) return res.status(400).json({ error: 'You can only assign to an admin who handles complaints' });
       assignedTo = a._id;
     }
 
-    const dispute = await Dispute.createWithRef({
-      source: b.source,
-      subject,
-      details: details || undefined,
-      contactName: contactName || (user ? user.fullName : undefined),
-      contactInfo: contactInfo || undefined,
-      user: user ? user._id : undefined,
-      priority,
-      listing: listingId || undefined,
-      assignedTo: assignedTo || undefined,
-      createdBy: req.user._id,
-    });
+    // Record it in the activity log FIRST. If that fails, nothing is created.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'dispute.create', 'dispute', {
+        summary: `Logged complaint: ${subject} (${b.source})`,
+      });
+    } catch (err) {
+      console.error('Audit log failed, complaint not created:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await logAction(req, 'dispute.create', 'dispute', {
-      targetId: dispute._id,
-      summary: `Logged complaint ${dispute.ref}: ${subject} (${b.source})`,
-    });
+    let dispute;
+    try {
+      dispute = await Dispute.createWithRef({
+        source: b.source,
+        subject,
+        details: details || undefined,
+        contactName: contactName || (user ? user.fullName : undefined),
+        contactInfo: contactInfo || undefined,
+        user: user ? user._id : undefined,
+        priority,
+        listing: listingId || undefined,
+        assignedTo: assignedTo || undefined,
+        createdBy: req.user._id,
+      });
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
+
+    // Now that the reference exists, put it in the log entry
+    try {
+      await AuditLog.updateOne(
+        { _id: logEntry._id },
+        {
+          $set: {
+            targetId: String(dispute._id),
+            summary: `Logged complaint ${dispute.ref}: ${subject} (${b.source})`,
+          },
+        }
+      );
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     if (assignedTo) {
       await notify({
@@ -326,8 +431,8 @@ async function updateDispute(req, res) {
       const val = b.assignedTo || null;
       if (val) {
         if (!isId(val)) return res.status(400).json({ error: 'Invalid assignee' });
-        const a = await User.findOne({ _id: val, role: 'admin' }).select('_id').lean();
-        if (!a) return res.status(400).json({ error: 'You can only assign to an admin' });
+        const a = await assignableAdmin(val);
+        if (!a) return res.status(400).json({ error: 'You can only assign to an admin who handles complaints' });
       }
       if (String(d.assignedTo || '') !== String(val || '')) {
         changes.assignedTo = [d.assignedTo ? String(d.assignedTo) : null, val ? String(val) : null];
@@ -361,13 +466,25 @@ async function updateDispute(req, res) {
       return res.json({ dispute: await loadDispute(d._id) });
     }
 
-    await d.save();
+    // Record it in the activity log FIRST. If that fails, nothing is saved.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'dispute.update', 'dispute', {
+        targetId: d._id,
+        summary: `Updated complaint ${d.ref}${changes.status ? `: ${changes.status[0]} -> ${changes.status[1]}` : ''}`,
+        meta: changes,
+      });
+    } catch (err) {
+      console.error('Audit log failed, complaint not updated:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await logAction(req, 'dispute.update', 'dispute', {
-      targetId: d._id,
-      summary: `Updated complaint ${d.ref}${changes.status ? `: ${changes.status[0]} -> ${changes.status[1]}` : ''}`,
-      meta: changes,
-    });
+    try {
+      await d.save();
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
 
     if (newAssignee) {
       await notify({
@@ -379,7 +496,7 @@ async function updateDispute(req, res) {
         link: '/admin/disputes',
       });
     }
-        if (resolvedNow && d.user) {
+    if (resolvedNow && d.user) {
       await notify({
         userId: d.user,
         actorId: req.user._id,
@@ -415,14 +532,32 @@ async function addDisputeNote(req, res) {
     if (!d) return res.status(404).json({ error: 'Complaint not found' });
     if (d.notes.length >= 100) return res.status(400).json({ error: 'This complaint has too many notes' });
 
+    // Record it in the activity log FIRST. The note text itself is not copied into the log.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'dispute.note', 'dispute', {
+        targetId: d._id,
+        summary: `Added a note to complaint ${d.ref}`,
+      });
+    } catch (err) {
+      console.error('Audit log failed, note not added:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
     d.notes.push({ admin: req.user._id, adminName: req.user.fullName, text });
-    await d.save();
+    try {
+      await d.save();
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
 
     res.json({ dispute: await loadDispute(d._id) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 }
+
 // DELETE /api/admin/disputes/:id  { reason }
 async function deleteDispute(req, res) {
   try {
@@ -439,19 +574,32 @@ async function deleteDispute(req, res) {
       return res.status(409).json({ error: 'Only resolved or closed complaints can be deleted. Close it first.' });
     }
 
-    await d.deleteOne();
+    // Record it in the activity log FIRST. If that fails, nothing is deleted.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'dispute.delete', 'dispute', {
+        targetId: d._id,
+        summary: `Deleted complaint ${d.ref}: ${d.subject}. Reason: ${reason}`,
+        meta: { source: d.source, status: d.status, resolution: d.resolution || null },
+      });
+    } catch (err) {
+      console.error('Audit log failed, complaint not deleted:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await logAction(req, 'dispute.delete', 'dispute', {
-      targetId: d._id,
-      summary: `Deleted complaint ${d.ref}: ${d.subject}. Reason: ${reason}`,
-      meta: { source: d.source, status: d.status, resolution: d.resolution || null },
-    });
+    try {
+      await d.deleteOne();
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
 
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 }
+
 // POST /api/admin/disputes/:id/reply  { text }
 // A reply the student can read. It shows in their My complaints page and their bell.
 async function replyToDispute(req, res) {
@@ -480,17 +628,29 @@ async function replyToDispute(req, res) {
       return res.status(400).json({ error: 'This conversation is too long. Start a new one from the Users page.' });
     }
 
+    // Record it in the activity log FIRST. If that fails, the reply is not sent.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'dispute.reply', 'dispute', {
+        targetId: d._id,
+        summary: `Replied to complaint ${d.ref}`,
+      });
+    } catch (err) {
+      console.error('Audit log failed, reply not sent:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
+
     d.messages.push({ from: 'admin', sender: req.user._id, senderName: req.user.fullName, text });
     d.lastMessageAt = new Date();
     d.lastMessageFrom = 'admin';
     if (d.status === 'open') d.status = 'in_progress';
     if (!d.assignedTo) d.assignedTo = req.user._id;
-    await d.save();
-
-    await logAction(req, 'dispute.reply', 'dispute', {
-      targetId: d._id,
-      summary: `Replied to complaint ${d.ref}`,
-    });
+    try {
+      await d.save();
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
 
     await notify({
       userId: d.user,
@@ -543,25 +703,52 @@ async function messageUser(req, res) {
       return res.status(429).json({ error: 'You just sent a message with this subject. Wait a couple of minutes.' });
     }
 
-    const d = await Dispute.createWithRef({
-      source: 'admin',
-      subject,
-      contactName: user.fullName,
-      contactInfo: user.email,
-      user: user._id,
-      status: 'in_progress',
-      assignedTo: req.user._id,
-      createdBy: req.user._id,
-      messages: [{ from: 'admin', sender: req.user._id, senderName: req.user.fullName, text }],
-      lastMessageAt: new Date(),
-      lastMessageFrom: 'admin',
-    });
+    // Record it in the activity log FIRST. If that fails, the message is not sent.
+    let logEntry;
+    try {
+      logEntry = await logActionStrict(req, 'user.message', 'user', {
+        targetId: user._id,
+        summary: `Messaged ${user.fullName} (${user.email}): ${subject}`,
+      });
+    } catch (err) {
+      console.error('Audit log failed, message not sent:', err.message);
+      return res.status(503).json({ error: LOG_FAILED_MESSAGE });
+    }
 
-    await logAction(req, 'user.message', 'user', {
-      targetId: user._id,
-      summary: `Messaged ${user.fullName} (${user.email}): ${subject} [${d.ref}]`,
-      meta: { ref: d.ref },
-    });
+    let d;
+    try {
+      d = await Dispute.createWithRef({
+        source: 'admin',
+        subject,
+        contactName: user.fullName,
+        contactInfo: user.email,
+        user: user._id,
+        status: 'in_progress',
+        assignedTo: req.user._id,
+        createdBy: req.user._id,
+        messages: [{ from: 'admin', sender: req.user._id, senderName: req.user.fullName, text }],
+        lastMessageAt: new Date(),
+        lastMessageFrom: 'admin',
+      });
+    } catch (err) {
+      await markLogFailed(logEntry, 'error');
+      throw err;
+    }
+
+    // Now that the reference exists, put it in the log entry
+    try {
+      await AuditLog.updateOne(
+        { _id: logEntry._id },
+        {
+          $set: {
+            summary: `Messaged ${user.fullName} (${user.email}): ${subject} [${d.ref}]`,
+            'meta.ref': d.ref,
+          },
+        }
+      );
+    } catch (err) {
+      console.error('Audit log update failed:', err.message);
+    }
 
     await notify({
       userId: user._id,
@@ -591,5 +778,3 @@ module.exports = {
   replyToDispute,
   messageUser,
 };
-
-  

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { SkList } from '../../components/Skeleton';
+import { AuthContext } from '../../context/AuthContext';
 import {
   getPayments,
   updatePaymentStatus,
@@ -139,7 +140,7 @@ function StatusDialog({ payment, onCancel, onDone }) {
   );
 }
 
-function PaymentCard({ p, onEdit, onHistory, onClearReview }) {
+function PaymentCard({ p, canManage, onEdit, onHistory, onClearReview }) {
   const changed = p.updatedAt && p.updatedAt !== p.createdAt;
   const bigDiscount = p.discount > 0 && p.askingPrice > 0 && p.discount / p.askingPrice >= 0.4;
 
@@ -175,7 +176,11 @@ function PaymentCard({ p, onEdit, onHistory, onClearReview }) {
             >
               <strong>Needs review.</strong> {p.reviewNote}
               <div style={{ marginTop: 6 }}>
-                <button type="button" onClick={onClearReview} style={btn('outline')}>
+                <button
+                  type="button"
+                  onClick={onClearReview}
+                  style={btn('outline', canManage ? undefined : { display: 'none' })}
+                >
                   Mark reviewed
                 </button>
               </div>
@@ -190,7 +195,7 @@ function PaymentCard({ p, onEdit, onHistory, onClearReview }) {
               Offer history
             </button>
           )}
-          <button type="button" onClick={onEdit} style={btn('outline')}>
+          <button type="button" onClick={onEdit} style={btn('outline', canManage ? undefined : { display: 'none' })}>
             Change status
           </button>
         </div>
@@ -224,6 +229,9 @@ function PaymentCard({ p, onEdit, onHistory, onClearReview }) {
 }
 
 export default function Payments() {
+  const { hasPermission } = useContext(AuthContext);
+  const canManage = hasPermission('payments.manage');
+  const canExport = hasPermission('exports.payments');
   const [search, setSearch] = useState('');
   const debounced = useDebounced(search);
   const [status, setStatus] = useState('all');
@@ -399,7 +407,7 @@ export default function Payments() {
         />
       </div>
 
-      <div className="pay-export">
+      <div className="pay-export" style={{ display: canExport ? undefined : 'none' }}>
         <span className="pay-export-label">Export</span>
         <div>
           <label className="pay-date-label">From</label>
@@ -417,7 +425,7 @@ export default function Payments() {
           onError={setError}
         />
       </div>
-            <div style={{ margin: '0 0 10px' }}>
+            <div style={{ margin: '0 0 10px', display: canManage ? 'block' : 'none' }}>
         <button type="button" onClick={askCleanUp} style={btn('outline')}>
           Clean up old pending
         </button>
@@ -435,6 +443,7 @@ export default function Payments() {
           onEdit={() => setEditing(p)}
           onHistory={() => p.listing && setHistoryId(p.listing._id)}
           onClearReview={() => askClearReview(p)}
+          canManage={canManage}
         />
       ))}
 

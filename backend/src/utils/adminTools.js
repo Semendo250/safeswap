@@ -12,13 +12,20 @@ const {
   getOffersStats,
 } = require('../controllers/adminStats.controller');
 
+const { AsyncLocalStorage } = require('async_hooks');
+const { hasPermission } = require('./adminPermissions');
+
+// Remembers which admin is asking, for the whole life of one request
+const asker = new AsyncLocalStorage();
+
 const EAT_MS = 3 * 60 * 60 * 1000;
 
 // Runs an Express handler and captures what it would have sent back
 function callHandler(handler, query = {}) {
   return new Promise((resolve) => {
     const res = { status() { return res; }, json: (data) => resolve(data) };
-    Promise.resolve(handler({ query, params: {}, body: {}, user: { role: 'admin' } }, res)).catch(() => resolve(null));
+    const user = (asker.getStore() || {}).user; // the real admin, so controllers check the real role
+    Promise.resolve(handler({ query, params: {}, body: {}, user }, res)).catch(() => resolve(null));
   });
 }
 
@@ -41,6 +48,21 @@ async function load(file, fn, query) {
 
 const unavailable = (title) => ({ reply: `I could not load ${title} right now. Please try again in a moment.` });
 const num = (v) => Number(v) || 0;
+
+const NO_ACCESS = { reply: 'You do not have access to that. Ask the owner if you need it.' };
+const MONEY_PERMS = ['finance.view', 'payments.view'];
+const LOOKUP_PERMS = {
+  User: ['users.manage'],
+  Listing: ['listings.manage'],
+  Payment: MONEY_PERMS,
+  Complaint: ['complaints.manage'],
+  Report: ['reports.manage'],
+};
+// True if the admin asking right now has ANY of these permissions
+function can(...perms) {
+  const user = (asker.getStore() || {}).user;
+  return perms.some((p) => hasPermission(user, p));
+}
 
 function kes(n) {
   return `KES ${Math.round(Number(n) || 0).toLocaleString('en-KE')}`;
@@ -83,15 +105,18 @@ const LINK = {
   assistant: { label: 'Assistant stats', to: '/admin/assistant' },
 };
 
+
+
 // ---------- 1. What needs attention ----------
+// [key, link, link label, text, permissions that may see it]
 const ATTENTION_ITEMS = [
-  ['pendingListings', '/admin/flagged', 'Flagged queue', 'listings waiting for review'],
-  ['openReports', '/admin/reports', 'Reports', 'open reports'],
-  ['openDisputes', '/admin/disputes', 'Complaints', 'complaints waiting for you'],
-  ['heldOverThreeDays', '/admin/payments', 'Payments', 'payments held for over 3 days'],
-  ['stuckPending', '/admin/payments', 'Payments', 'payments pending for over 30 minutes'],
-  ['reviewPayments', '/admin/payments', 'Payments', 'payments flagged for review'],
-  ['offerFlags', '/admin/offers', 'Offers', 'flagged offers'],
+  ['pendingListings', '/admin/flagged', 'Flagged queue', 'listings waiting for review', ['listings.manage']],
+  ['openReports', '/admin/reports', 'Reports', 'open reports', ['reports.manage']],
+  ['openDisputes', '/admin/disputes', 'Complaints', 'complaints waiting for you', ['complaints.manage']],
+  ['heldOverThreeDays', '/admin/payments', 'Payments', 'payments held for over 3 days', MONEY_PERMS],
+  ['stuckPending', '/admin/payments', 'Payments', 'payments pending for over 30 minutes', MONEY_PERMS],
+  ['reviewPayments', '/admin/payments', 'Payments', 'payments flagged for review', MONEY_PERMS],
+  ['offerFlags', '/admin/offers', 'Offers', 'flagged offers', ['offers.view']],
 ];
 
 async function attentionReply() {
@@ -105,24 +130,27 @@ async function attentionReply() {
   };
 
   // Every new account waits for manual approval (email codes are off)
-  let waiting = 0;
-  try {
-    waiting = await User.countDocuments({
-      emailVerified: false,
-      isBanned: { $ne: true },
-      fallbackRejected: { $ne: true },
-    });
-  } catch (e) {
-    waiting = d.pendingVerifications || 0;
-  }
-  if (waiting > 0) {
-    const idCount = d.pendingVerifications || 0;
-    lines.push(`• ${waiting} account(s) waiting for approval${idCount > 0 ? ` (${idCount} need an ID photo check)` : ''}`);
-    addLink('Users', '/admin/users');
-    if (idCount > 0) addLink('Verification queue', '/admin/verification');
+  if (can('users.manage', 'verification.manage')) {
+    let waiting = 0;
+    try {
+      waiting = await User.countDocuments({
+        emailVerified: false,
+        isBanned: { $ne: true },
+        fallbackRejected: { $ne: true },
+      });
+    } catch (e) {
+      waiting = d.pendingVerifications || 0;
+    }
+    if (waiting > 0) {
+      const idCount = can('verification.manage') ? d.pendingVerifications || 0 : 0;
+      lines.push(`• ${waiting} account(s) waiting for approval${idCount > 0 ? ` (${idCount} need an ID photo check)` : ''}`);
+      if (can('users.manage')) addLink('Users', '/admin/users');
+      if (idCount > 0) addLink('Verification queue', '/admin/verification');
+    }
   }
 
-  for (const [key, to, lbl, text] of ATTENTION_ITEMS) {
+  for (const [key, to, lbl, text, perms] of ATTENTION_ITEMS) {
+    if (!can(...perms)) continue;
     const n = d[key] || 0;
     if (n > 0) {
       lines.push(`• ${n} ${text}`);
@@ -132,12 +160,12 @@ async function attentionReply() {
   if (lines.length === 0) {
     return { reply: 'Nothing needs your attention right now. All queues are clear.' };
   }
-  const held = d.heldTotal ? `\n\n${d.heldTotal} payment(s) are currently held in total.` : '';
+  const held = d.heldTotal && can(...MONEY_PERMS) ? `\n\n${d.heldTotal} payment(s) are currently held in total.` : '';
   return { reply: `Here is what needs your attention:\n${lines.join('\n')}${held}`, links };
 }
-
 // ---------- 2. Money overview ----------
 async function moneyReply() {
+  if (!can(...MONEY_PERMS)) return NO_ACCESS;
   const m = await callHandler(getMoneyOverview);
   if (!m || m.error) return unavailable('the money overview');
   const row = (s) => m[s] || { count: 0, total: 0, last7: 0, last30: 0 };
@@ -224,13 +252,14 @@ async function lookupReply(id) {
     } catch (e) {
       doc = null;
     }
-    if (doc) return formatLookup(l, doc, id);
+    if (doc) return can(...(LOOKUP_PERMS[l.kind] || [])) ? formatLookup(l, doc, id) : NO_ACCESS;
   }
   return { reply: `I could not find anything with the ID ${id}. Check that you copied all 24 characters.` };
 }
 
 // Complaint reference codes like D-7K3QX
 async function lookupRef(code) {
+  if (!can('complaints.manage')) return NO_ACCESS;
   const l = LOOKUPS.find((x) => x.kind === 'Complaint');
   const doc = await Dispute.findOne({ ref: code.toUpperCase() }).lean();
   if (!doc) return { reply: `I could not find a complaint with the reference ${code.toUpperCase()}.` };
@@ -304,8 +333,9 @@ async function trendsReply(message) {
   const d = await callHandler(getTrends, { days });
   if (!d || d.error || !Array.isArray(d.series)) return unavailable('the trends');
   const sum = (k) => d.series.reduce((n, r) => n + num(r[k]), 0);
+  const money = can(...MONEY_PERMS) ? `\nPaid orders: ${sum('paidCount')} (${kes(sum('paidAmount'))})` : '';
   return {
-    reply: `Last ${d.days} days:\nNew sign-ups: ${sum('signups')}\nNew listings: ${sum('listings')}\nPaid orders: ${sum('paidCount')} (${kes(sum('paidAmount'))})`,
+    reply: `Last ${d.days} days:\nNew sign-ups: ${sum('signups')}\nNew listings: ${sum('listings')}${money}`,
     links: [LINK.dashboard],
   };
 }
@@ -565,24 +595,26 @@ async function assistantStatsReply(message) {
   return { reply: out, links: [LINK.assistant] };
 }
 
-// Checked in order, so more specific questions come first
+// Checked in order, so more specific questions come first. perms = who may see the answer.
 const PAGES = [
-  { re: /offers?\b.*\bflag|flagged offers?|suspicious offers?|offer flags?/i, run: offerFlagsReply },
-  { re: /\bheld\b|holding/i, run: heldReply },
-  { re: /payouts?|settlements?|to send|refunds? (due|owed|pending)|pending refunds?/i, run: settlementsReply },
-  { re: /finance|fees? (earned|overview|summary)|owed to/i, run: financeReply },
-  { re: /(recent|latest|list|show|view|all)\s+offers?|offers? (log|list|history)/i, run: offersLogReply },
-  { re: /offers?\b.*\b(stats|overview|summary|rate|conversion)|accept(ance)? rate/i, run: offersReply },
-  { re: /assistant (stats|statistics|usage)|what (do )?(people|students|users) ask|chatbot stats|unanswered questions|could not help/i, run: assistantStatsReply },
-  { re: /\b(trends?|growth|sign.?ups?|new users|new listings)\b/i, run: trendsReply },
-  { re: /how many (users|students)|(users?|students?) (overview|summary|count|total)|total users/i, run: usersReply },
-  { re: /how many listings|listings? (overview|summary|count|total|breakdown)/i, run: listingsReply },
+  { re: /offers?\b.*\bflag|flagged offers?|suspicious offers?|offer flags?/i, perms: ['offers.view'], run: offerFlagsReply },
+  { re: /\bheld\b|holding/i, perms: MONEY_PERMS, run: heldReply },
+  { re: /payouts?|settlements?|to send|refunds? (due|owed|pending)|pending refunds?/i, perms: MONEY_PERMS, run: settlementsReply },
+  { re: /finance|fees? (earned|overview|summary)|owed to/i, perms: MONEY_PERMS, run: financeReply },
+  { re: /(recent|latest|list|show|view|all)\s+offers?|offers? (log|list|history)/i, perms: ['offers.view'], run: offersLogReply },
+  { re: /offers?\b.*\b(stats|overview|summary|rate|conversion)|accept(ance)? rate/i, perms: ['offers.view'], run: offersReply },
+  { re: /assistant (stats|statistics|usage)|what (do )?(people|students|users) ask|chatbot stats|unanswered questions|could not help/i, perms: ['assistant.stats'], run: assistantStatsReply },
+  { re: /\b(trends?|growth|sign.?ups?|new users|new listings)\b/i, perms: ['dashboard.view'], run: trendsReply },
+  { re: /how many (users|students)|(users?|students?) (overview|summary|count|total)|total users/i, perms: ['users.manage'], run: usersReply },
+  { re: /how many listings|listings? (overview|summary|count|total|breakdown)/i, perms: ['listings.manage'], run: listingsReply },
   {
     re: /flagged|under review|review queue/i,
+    perms: ['listings.manage'],
     run: () => queue('Flagged listings', Listing, { status: 'under_review' }, (r) => `${r.title} (${kes(r.price)})`, LINK.flagged),
   },
   {
     re: /verification|waiting for approval|pending (accounts|verifications?)/i,
+    perms: ['verification.manage'],
     run: () =>
       queue(
         'Accounts waiting for an ID check',
@@ -594,6 +626,7 @@ const PAGES = [
   },
   {
     re: /\breports\b/i,
+    perms: ['reports.manage'],
     run: () =>
       queue(
         'Open reports',
@@ -605,6 +638,7 @@ const PAGES = [
   },
   {
     re: /\b(complaints?|disputes?)\b/i,
+    perms: ['complaints.manage'],
     run: () =>
       queue(
         'Complaints waiting for you',
@@ -614,16 +648,16 @@ const PAGES = [
         LINK.disputes
       ),
   },
-  { re: /payments? (overview|summary|status|breakdown)|stale|stuck payments?/i, run: paymentsReply },
-  { re: /community/i, run: communityReply },
-  { re: /\breviews?\b/i, run: reviewsReply },
-  { re: /\bblocks?\b|blocked users?/i, run: blocksReply },
-  { re: /buy requests?|top requested|most requested/i, run: requestsReply },
-  { re: /blacklist/i, run: blacklistReply },
-  { re: /(list|show|view|what|which|all).*(safe zones?|meetup spots?)/i, run: safeZonesReply },
-  { re: /(recent|latest|sent|list|show|view).*announcements?|announcements? (history|sent)/i, run: announcementsReply },
-  { re: /audit|activity log|recent admin actions/i, run: auditReply },
-  { re: /offer expiry|admin settings|\bsettings\b/i, run: settingsReply },
+  { re: /payments? (overview|summary|status|breakdown)|stale|stuck payments?/i, perms: MONEY_PERMS, run: paymentsReply },
+  { re: /community/i, perms: ['reports.manage'], run: communityReply },
+  { re: /\breviews?\b/i, perms: ['reports.manage'], run: reviewsReply },
+  { re: /\bblocks?\b|blocked users?/i, perms: ['reports.manage'], run: blocksReply },
+  { re: /buy requests?|top requested|most requested/i, perms: ['requests.manage'], run: requestsReply },
+  { re: /blacklist/i, perms: ['blacklist.manage'], run: blacklistReply },
+  { re: /(list|show|view|what|which|all).*(safe zones?|meetup spots?)/i, perms: ['safezones.manage'], run: safeZonesReply },
+  { re: /(recent|latest|sent|list|show|view).*announcements?|announcements? (history|sent)/i, perms: ['broadcast.manage'], run: announcementsReply },
+  { re: /audit|activity log|recent admin actions/i, perms: ['audit.view'], run: auditReply },
+  { re: /offer expiry|admin settings|\bsettings\b/i, perms: ['settings.manage'], run: settingsReply },
 ];
 
 // ---------- Router: returns null when the message is not a data question ----------
@@ -634,23 +668,27 @@ const MONEY_RE = /money\s+(overview|summary|total)|(payments?|revenue|finance)\s
 // Drafting and how-to questions go to the AI, not the database
 const NOT_DATA_RE = /^\s*(draft|write|compose|how (do|can|to|should)|explain|what is|what are the steps)\b|checklist|template/i;
 
-async function handleAdminData(message) {
-  try {
-    const id = message.match(ID_RE);
-    if (id) return await lookupReply(id[0]);
-    const ref = message.match(REF_RE);
-    if (ref) return await lookupRef(ref[0]);
-    if (ATTENTION_RE.test(message)) return await attentionReply();
-    if (MONEY_RE.test(message)) return await moneyReply();
-    if (NOT_DATA_RE.test(message)) return null;
-    for (const p of PAGES) {
-      if (p.re.test(message)) return await p.run(message);
+// user = the admin asking (req.user). Every topic checks that admin's permission before any data is read.
+async function handleAdminData(message, user) {
+  if (!user || user.role !== 'admin') return null;
+  return asker.run({ user }, async () => {
+    try {
+      const id = message.match(ID_RE);
+      if (id) return await lookupReply(id[0]);
+      const ref = message.match(REF_RE);
+      if (ref) return await lookupRef(ref[0]);
+      if (ATTENTION_RE.test(message)) return await attentionReply();
+      if (MONEY_RE.test(message)) return await moneyReply();
+      if (NOT_DATA_RE.test(message)) return null;
+      for (const p of PAGES) {
+        if (p.re.test(message)) return can(...p.perms) ? await p.run(message) : NO_ACCESS;
+      }
+    } catch (err) {
+      console.error('Admin tool error:', err.message);
+      return { reply: 'I could not load that right now. Please try again in a moment.' };
     }
-  } catch (err) {
-    console.error('Admin tool error:', err.message);
-    return { reply: 'I could not load that right now. Please try again in a moment.' };
-  }
-  return null;
+    return null;
+  });
 }
 
 module.exports = { handleAdminData };
