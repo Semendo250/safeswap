@@ -5,6 +5,7 @@ const Listing = require('../models/Listing');
 const Payment = require('../models/Payment');
 const paymentStore = require('../utils/paymentStore');
 const { notify, notifyAdmins } = require('../utils/notify');
+const { hasPermission } = require('../utils/adminPermissions');
 const { getAgreedOffer, agreedAmount, parsePrice, onPaymentHeld } = require('../utils/offers');
 
 const STALE_PENDING_MS = 10 * 60 * 1000;
@@ -84,6 +85,7 @@ async function applyStkResult({ checkoutRequestId, resultCode, resultDesc, items
     await notifyAdmins({
       type: 'payment_status',
       title: 'Late payment needs review',
+      permission: 'payments.manage',
       body: `Checkout ${id} was paid after it was marked failed or cancelled.`,
       link: '/admin/payments',
     });
@@ -103,6 +105,7 @@ async function applyStkResult({ checkoutRequestId, resultCode, resultDesc, items
     await notifyAdmins({
       type: 'payment_status',
       title: 'Payment amount mismatch',
+      permission: 'payments.manage',
       body: `Checkout ${id}: expected KES ${existing.amount}, received KES ${paidAmount}.`,
       link: '/admin/payments',
     });
@@ -306,7 +309,7 @@ async function getPaymentStatus(req, res) {
     if (!record) return res.status(404).json({ error: 'No record found' });
 
     const me = String(req.user._id);
-    let allowed = req.user.role === 'admin' || String(record.buyerId) === me;
+    let allowed = hasPermission(req.user, 'payments.view') || String(record.buyerId) === me;
 
     if (!allowed) {
       const listing = await Listing.findById(record.listingId).select('seller').lean();

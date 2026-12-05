@@ -18,7 +18,7 @@ setInterval(() => {
 
 function rateLimit(req, res, next) {
   const now = Date.now();
-  const isAdmin = req.user && req.user.role === 'admin';
+  const isAdmin = req.user && req.user.role === 'admin' && !!req.user.adminRole;
   const key = isAdmin ? `admin:${req.user._id}` : req.ip || 'unknown';
   const max = isAdmin ? MAX_PER_WINDOW_ADMIN : MAX_PER_WINDOW;
   let entry = hits.get(key);

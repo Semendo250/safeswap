@@ -56,6 +56,7 @@ async function markFailed(s, attempt, message) {
   await notifyAdmins({
     type: 'payment_status',
     title: 'Money transfer failed',
+    permission: 'finance.send',
     body: `Sending KES ${s.net} did not go through. Open Finance to try again.`,
     link: '/admin/finance',
   });
@@ -92,6 +93,7 @@ async function handleResult(req, res) {
         await notifyAdmins({
           type: 'payment_status',
           title: 'Possible double payout',
+          permission: 'finance.send',
           body: `KES ${s.net} may have been sent twice (codes ${s.reference} and ${receipt}). Check your M-Pesa statement.`,
           link: '/admin/finance',
         });
@@ -160,6 +162,7 @@ async function handleResult(req, res) {
       await notifyAdmins({
         type: 'payment_status',
         title: 'Check a payout amount',
+        permission: 'finance.send',
         body: `M-Pesa reports KES ${sentAmount} sent, but KES ${requested} was requested.`,
         link: '/admin/finance',
       });

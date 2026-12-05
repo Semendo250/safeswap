@@ -6,6 +6,7 @@ const Offer = require('../models/Offer');
 const { checkImeiStatus } = require('../utils/imei');
 const paymentStore = require('../utils/paymentStore');
 const { notify, notifyAdmins } = require('../utils/notify');
+const { hasPermission } = require('../utils/adminPermissions');
 const { getActiveZoneNames } = require('../utils/safeZones');
 const { parsePrice, getAgreementInfo, sweepOffers } = require('../utils/offers');
 const { notifyPriceDrop } = require('../utils/favorites');
@@ -24,7 +25,7 @@ function presentListing(listing, viewer) {
   const obj = listing.toJSON();
   const ref = obj.seller;
   const sellerId = ref && ref._id ? ref._id.toString() : ref ? String(ref) : null;
-  const isPrivileged = viewer && (viewer.role === 'admin' || viewer._id.toString() === sellerId);
+  const isPrivileged = viewer && (hasPermission(viewer, 'listings.manage') || viewer._id.toString() === sellerId);
   delete obj.paymentLockUntil;
   delete obj.paymentLockBy;
   if (!isPrivileged) {
@@ -119,6 +120,7 @@ async function createListing(req, res) {
       await notifyAdmins({
         type: 'new_listing_review',
         title: 'New listing to review',
+        permission: 'listings.manage',
         body: flagged
           ? `"${listing.title}" was flagged (blacklisted IMEI) and needs review.`
           : `"${listing.title}" is a phone listing waiting for approval.`,
@@ -217,7 +219,7 @@ async function getListingById(req, res) {
     if (listing.status === 'under_review') {
       const ref = listing.seller;
       const sellerId = ref && ref._id ? String(ref._id) : String(ref);
-      const allowed = req.user && (req.user.role === 'admin' || String(req.user._id) === sellerId);
+      const allowed = req.user && (hasPermission(req.user, 'listings.manage') || String(req.user._id) === sellerId);
       if (!allowed) return res.status(404).json({ error: 'Listing not found' });
     }
 

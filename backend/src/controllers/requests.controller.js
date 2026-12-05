@@ -3,6 +3,7 @@ const RequestResponse = require('../models/RequestResponse');
 const Listing = require('../models/Listing');
 const { parsePrice } = require('../utils/offers');
 const { notify, notifyAdmins } = require('../utils/notify');
+const { hasPermission } = require('../utils/adminPermissions');
 const { isBlockedBetween } = require('../utils/blocks');
 const {
   MAX_OPEN_PER_USER,
@@ -186,7 +187,7 @@ async function getRequestById(req, res) {
 
     const buyerId = r.buyer && r.buyer._id ? String(r.buyer._id) : String(r.buyer);
     const isOwner = buyerId === String(req.user._id);
-    const isAdmin = req.user.role === 'admin';
+    const isAdmin = hasPermission(req.user, 'requests.manage');
     if (r.status === 'removed' && !isOwner && !isAdmin) {
       return res.status(404).json({ error: 'Request not found' });
     }
@@ -385,6 +386,7 @@ async function repostRequest(req, res) {
     await notifyAdmins({
       type: 'request_reposted',
       title: 'A removed request was reposted',
+      permission: 'requests.manage',
       body: `${req.user.fullName} edited and reposted "${r.title}".`,
       link: '/admin/requests',
       actorId: req.user._id,

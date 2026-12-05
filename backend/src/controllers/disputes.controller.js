@@ -82,6 +82,7 @@ async function submitDispute(req, res) {
     await notifyAdmins({
       type: 'new_dispute',
       title: 'New complaint',
+      permission: 'complaints.manage',
       body: `${dispute.ref}: ${subject}`,
       link: '/admin/disputes',
       actorId: req.user._id,
@@ -174,7 +175,7 @@ async function addMessage(req, res) {
       actorId: req.user._id,
     };
     if (d.assignedTo) await notify({ ...payload, userId: d.assignedTo });
-    else await notifyAdmins(payload);
+    else await notifyAdmins({ ...payload, permission: 'complaints.manage' });
 
     res.status(201).json({ dispute: shape(d.toObject()) });
   } catch (err) {

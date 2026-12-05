@@ -53,6 +53,7 @@ async function createReport(req, res) {
     await notifyAdmins({
       type: 'new_report',
       title: 'New report to review',
+      permission: ['reports.manage', 'listings.manage'],
       body: `"${listing.title}" was reported: ${String(reason).replace(/_/g, ' ')}.`,
       link: '/admin/flagged',
       actorId: req.user._id,
