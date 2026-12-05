@@ -13,6 +13,15 @@ import {
 } from '../../api/admin.api';
 import { PageShell, Tabs, Notice, btn, money } from '../../components/admin/AdminUi';
 
+// The permission each "At a glance" card needs, so a role never sees a card for a page it cannot open
+const CARD_PERM = {
+  '/admin/listings': 'listings.manage',
+  '/admin/flagged': 'flagged.manage',
+  '/admin/reports': 'reports.manage',
+  '/admin/disputes': 'complaints.manage',
+  '/admin/users': 'users.manage',
+};
+
 // ---------- helpers ----------
 
 function loadError(err) {
@@ -110,7 +119,7 @@ export default function Dashboard() {
   const [denied, setDenied] = useState(!!(location.state && location.state.denied));
   const canMoney = hasPermission('finance.view') || hasPermission('payments.view');
   const canOffers = hasPermission('offers.view');
-  const canCommunity = hasPermission('reports.manage');
+  const canCommunity = hasPermission('community.view');
 
   const [overview, setOverview] = useState(null);
   const [attention, setAttention] = useState(null);
@@ -408,7 +417,7 @@ export default function Dashboard() {
         <SectionError>{errors.overview}</SectionError>
       ) : (
         <div className="dash-grid dash-grid-stats">
-          {summaryCards.map((c) => (
+          {summaryCards.filter((c) => hasPermission(CARD_PERM[c.to])).map((c) => (
             <Link key={c.label} to={c.to} className="dash-link">
               <div className="dash-card">
                 <p className="dash-stat-label">

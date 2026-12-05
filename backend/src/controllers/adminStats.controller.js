@@ -43,7 +43,7 @@ function amountStages() {
 async function getNeedsAttention(req, res) {
   try {
     const can = (...perms) => perms.some((p) => hasPermission(req.user, p));
-    const seeListings = can('listings.manage');
+    const seeListings = can('flagged.manage');
     const seeReports = can('reports.manage');
     const seeVerification = can('verification.manage');
     const seeMoney = can('finance.view', 'payments.view');

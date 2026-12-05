@@ -65,7 +65,7 @@ function MetaItem({ label, children }) {
   );
 }
 
-function UserCard({ u, me, isOpen, detail, onToggle, onMessage, onBan, onUnban, onVerify, onDelete, onViewPhoto }) {
+function UserCard({ u, me, canSeePayments, isOpen, detail, onToggle, onMessage, onBan, onUnban, onVerify, onDelete, onViewPhoto }) {
   const canAct = u.role !== 'admin' && u._id !== me?.id;
 
   // Ignore empty values and the text "undefined" / "null" that bad form submissions can leave behind
@@ -197,9 +197,9 @@ function UserCard({ u, me, isOpen, detail, onToggle, onMessage, onBan, onUnban, 
                 </div>
               ))}
 
-              <h4 style={{ margin: '12px 0 6px', fontSize: 14 }}>Payments as buyer ({detail.data.payments.length})</h4>
-              {detail.data.payments.length === 0 && <p style={{ fontSize: 13, color: 'var(--color-muted)', margin: 0 }}>None</p>}
-              {detail.data.payments.map((p) => (
+              <h4 style={{ margin: '12px 0 6px', fontSize: 14, display: canSeePayments ? 'block' : 'none' }}>Payments as buyer ({detail.data.payments.length})</h4>
+              {canSeePayments && detail.data.payments.length === 0 && <p style={{ fontSize: 13, color: 'var(--color-muted)', margin: 0 }}>None</p>}
+              {canSeePayments && detail.data.payments.map((p) => (
                 <div key={p._id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, padding: '4px 0', alignItems: 'center' }}>
                   <span style={{ minWidth: 0, wordBreak: 'break-word' }}>
                     {p.listing ? p.listing.title : 'Deleted listing'} · {money(p.amount)}
@@ -216,7 +216,9 @@ function UserCard({ u, me, isOpen, detail, onToggle, onMessage, onBan, onUnban, 
 }
 
 export default function Users() {
-  const { user: me } = useContext(AuthContext);
+  const { user: me, hasPermission } = useContext(AuthContext);
+  const canSeePayments = hasPermission('payments.view');
+  const canExport = hasPermission('exports.users');
   const [search, setSearch] = useState('');
   const debounced = useDebounced(search);
   const [filter, setFilter] = useState('all');
@@ -454,7 +456,7 @@ export default function Users() {
             Approve all waiting ({data.waiting})
           </button>
         )}
-        <div className="usr-export">
+        <div className="usr-export" style={{ display: canExport ? undefined : 'none' }}>
           <ExportButton
             kind="users"
             label="Export users CSV"
@@ -475,6 +477,7 @@ export default function Users() {
           key={u._id}
           u={u}
           me={me}
+          canSeePayments={canSeePayments}
           isOpen={openId === u._id}
           detail={details[u._id]}
           onToggle={() => toggle(u._id)}

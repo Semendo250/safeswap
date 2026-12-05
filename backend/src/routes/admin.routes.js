@@ -31,7 +31,7 @@ const p = requirePermission; // p('a') = needs a, p('a', 'b') = needs a OR b
 router.use(authMiddleware, adminMiddleware);
 
 // ----- dashboard -----
-router.get('/overview', p('dashboard.view'), ctrl.getOverview);
+router.get('/overview', p('dashboard.view'), ctrl.getOverview); // controller trims what the role cannot see
 router.get('/needs-attention', p('dashboard.view'), stats.getNeedsAttention); // controller trims what the role cannot see
 router.get('/money-overview', p('finance.view', 'payments.view'), stats.getMoneyOverview);
 router.get('/trends', p('dashboard.view'), stats.getTrends);
@@ -47,11 +47,11 @@ router.delete('/users/:id', p('users.manage'), ctrl.deleteUser);
 router.post('/users/:id/message', p('complaints.manage', 'users.manage'), comms.messageUser);
 
 // ----- listings -----
-router.get('/flagged-listings', p('listings.manage'), ctrl.getFlaggedListings);
+router.get('/flagged-listings', p('flagged.manage'), ctrl.getFlaggedListings);
 router.get('/listings', p('listings.manage'), ctrl.getAllListings);
-router.patch('/listings/:id/approve', p('listings.manage'), ctrl.approveListing);
-router.patch('/listings/:id/remove', p('listings.manage'), ctrl.removeListing);
-router.post('/risk-signals', p('listings.manage'), fraud.getRiskSignals);
+router.patch('/listings/:id/approve', p('listings.manage', 'flagged.manage'), ctrl.approveListing);
+router.patch('/listings/:id/remove', p('listings.manage', 'flagged.manage'), ctrl.removeListing);
+router.post('/risk-signals', p('listings.manage', 'flagged.manage'), fraud.getRiskSignals);
 
 // ----- verification -----
 router.get('/verification-queue', p('verification.manage'), ctrl.getVerificationQueue);
@@ -80,13 +80,13 @@ router.get('/offers-stats', p('offers.view'), stats.getOffersStats);
 router.get('/settings', p('offers.view', 'settings.manage'), offersAdmin.getSettings); // read-only for the Offers page
 router.patch('/settings/offer-expiry', p('settings.manage'), offersAdmin.setOfferExpiry);
 
-// ----- reports, reviews, blocks -----
-router.get('/community-stats', p('reports.manage'), communityAdmin.getCommunityStats);
+// ----- reports, reviews, blocks, community -----
+router.get('/community-stats', p('community.view'), communityAdmin.getCommunityStats);
 router.get('/reports', p('reports.manage'), modAdmin.getReports);
 router.patch('/reports/:id/resolve', p('reports.manage'), modAdmin.resolveReport);
-router.get('/reviews', p('reports.manage'), modAdmin.getReviews);
-router.delete('/reviews/:id', p('reports.manage'), modAdmin.deleteReview);
-router.get('/blocks', p('reports.manage'), modAdmin.getBlocks);
+router.get('/reviews', p('reviews.manage'), modAdmin.getReviews);
+router.delete('/reviews/:id', p('reviews.manage'), modAdmin.deleteReview);
+router.get('/blocks', p('blocks.view'), modAdmin.getBlocks);
 
 // ----- exports -----
 router.get('/export/payments.csv', p('exports.payments'), exp.exportPayments);

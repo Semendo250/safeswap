@@ -4,7 +4,7 @@ const { findAdminAnswer, buildAdminKnowledgeText } = require('../utils/adminKnow
 const { handleAdminData } = require('../utils/adminTools');
 const { feeReply } = require('../utils/feeInfo');
 const { logEvent } = require('../utils/assistantLog');
-const { ROLES } = require('../utils/adminPermissions');
+const { ROLES, describeRole } = require('../utils/adminPermissions');
 
 const MAX_MESSAGE = 500;
 const MAX_HISTORY = 6;
@@ -211,7 +211,12 @@ exports.chat = async (req, res) => {
   }
 
   try {
-    const aiMessage = (isAdmin ? redact(message) : message) + (lang === 'sw' ? '\n(Jibu kwa Kiswahili sanifu.)' : '');
+    const me = isAdmin ? describeRole(req.user.adminRole) : null;
+    const roleNote = me
+      ? `\n(Context: the admin asking has the ${me.label} role and can open only these pages: ${me.pages.join(', ')}. Only suggest pages and actions that fit this role. For anything outside it, say the owner can help.)`
+      : '';
+    const aiMessage =
+      (isAdmin ? redact(message) : message) + roleNote + (lang === 'sw' ? '\n(Jibu kwa Kiswahili sanifu.)' : '');
     const aiHistory = isAdmin ? history.map((m) => ({ ...m, text: redact(m.text) })) : history;
     const aiReply = await askGemini(aiMessage, aiHistory, isAdmin);
     if (aiReply) {

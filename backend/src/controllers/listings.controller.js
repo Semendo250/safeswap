@@ -25,7 +25,7 @@ function presentListing(listing, viewer) {
   const obj = listing.toJSON();
   const ref = obj.seller;
   const sellerId = ref && ref._id ? ref._id.toString() : ref ? String(ref) : null;
-  const isPrivileged = viewer && (hasPermission(viewer, 'listings.manage') || viewer._id.toString() === sellerId);
+  const isPrivileged = viewer && ((hasPermission(viewer, 'listings.manage') || hasPermission(viewer, 'flagged.manage')) || viewer._id.toString() === sellerId);
   delete obj.paymentLockUntil;
   delete obj.paymentLockBy;
   if (!isPrivileged) {
@@ -219,7 +219,7 @@ async function getListingById(req, res) {
     if (listing.status === 'under_review') {
       const ref = listing.seller;
       const sellerId = ref && ref._id ? String(ref._id) : String(ref);
-      const allowed = req.user && (hasPermission(req.user, 'listings.manage') || String(req.user._id) === sellerId);
+      const allowed = req.user && ((hasPermission(req.user, 'listings.manage') || hasPermission(req.user, 'flagged.manage')) || String(req.user._id) === sellerId);
       if (!allowed) return res.status(404).json({ error: 'Listing not found' });
     }
 

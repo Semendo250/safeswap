@@ -14,6 +14,8 @@ const PasswordResetToken = require('../models/PasswordResetToken');
 const { calculateTrustScore } = require('../utils/trustScore');
 const { normalizeKenyanPhone } = require('../utils/phone');
 const { notify } = require('../utils/notify');
+const { hasPermission } = require('../utils/adminPermissions');
+
 
 const PAYMENT_STATUSES = ['pending', 'held', 'released', 'failed', 'refunded'];
 const LISTING_STATUSES = ['active', 'under_review', 'removed', 'sold', 'expired'];
@@ -200,18 +202,22 @@ async function loadPaymentForAdmin(id) {
 
 async function getOverview(req, res) {
   try {
+    // Only counts what the asking admin's role is allowed to see
+    const can = (...perms) => perms.some((p) => hasPermission(req.user, p));
+    const zero = () => Promise.resolve(0);
     const [activeListings, pendingReviews, openReports, signupsToday] = await Promise.all([
-      Listing.countDocuments({ status: 'active' }),
-      Listing.countDocuments({ status: 'under_review' }),
-      Report.countDocuments({ status: 'pending' }),
-      User.countDocuments({ createdAt: { $gte: new Date().setHours(0, 0, 0, 0) } }),
+      can('listings.manage') ? Listing.countDocuments({ status: 'active' }) : zero(),
+      can('flagged.manage') ? Listing.countDocuments({ status: 'under_review' }) : zero(),
+      can('reports.manage') ? Report.countDocuments({ status: 'pending' }) : zero(),
+      can('users.manage')
+        ? User.countDocuments({ createdAt: { $gte: new Date().setHours(0, 0, 0, 0) } })
+        : zero(),
     ]);
     res.json({ activeListings, pendingReviews, openReports, signupsToday });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 }
-
 // ---------- users ----------
 
 async function getUsers(req, res) {
@@ -289,7 +295,11 @@ async function getUserById(req, res) {
         .lean(),
     ]);
 
-    res.json({ user, listings, payments: payments.map(shapePayment) });
+    res.json({
+      user,
+      listings,
+      payments: hasPermission(req.user, 'payments.view') ? payments.map(shapePayment) : [],
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

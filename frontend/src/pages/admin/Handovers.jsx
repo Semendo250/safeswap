@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AuthContext } from '../../context/AuthContext';
 import {
   getHandoverSettings,
   updateHandoverSettings,
@@ -46,6 +47,10 @@ function Mood({ mood, text, who }) {
 }
 
 export default function Handovers() {
+  const { hasPermission } = useContext(AuthContext);
+  // Only roles that may change settings see the settings form. The server checks this too.
+  const canSettings = hasPermission('settings.manage');
+
   const [days, setDays] = useState('7');
   const [stats, setStats] = useState(null);
   const [settings, setSettings] = useState(null);
@@ -60,13 +65,15 @@ export default function Handovers() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    if (!canSettings) return undefined;
     getHandoverSettings()
       .then((res) => {
         setSettings(res.data);
         setForm((f) => ({ ...f, expiryMinutes: String(res.data.expiryMinutes), codeFallback: res.data.codeFallback, requireQr: res.data.requireQr }));
       })
       .catch((err) => setError(errText(err, 'Could not load settings.')));
-  }, [reloadKey]);
+    return undefined;
+  }, [reloadKey, canSettings]);
 
   useEffect(() => {
     let cancelled = false;
@@ -185,45 +192,47 @@ export default function Handovers() {
         </>
       )}
 
-      <form className="hd-card" onSubmit={save}>
-        <h3>Settings</h3>
-        <div className="hd-form-row">
-          <label htmlFor="hd-exp">QR expires after</label>
-          <input
-            id="hd-exp"
-            type="number"
-            min="2"
-            max="60"
-            value={form.expiryMinutes}
-            onChange={(e) => setForm((f) => ({ ...f, expiryMinutes: e.target.value }))}
+      {canSettings && (
+        <form className="hd-card" onSubmit={save}>
+          <h3>Settings</h3>
+          <div className="hd-form-row">
+            <label htmlFor="hd-exp">QR expires after</label>
+            <input
+              id="hd-exp"
+              type="number"
+              min="2"
+              max="60"
+              value={form.expiryMinutes}
+              onChange={(e) => setForm((f) => ({ ...f, expiryMinutes: e.target.value }))}
+            />
+            <span>minutes (2 to 60)</span>
+          </div>
+          <label className="hd-form-row">
+            <input type="checkbox" checked={form.codeFallback} onChange={(e) => setForm((f) => ({ ...f, codeFallback: e.target.checked }))} />
+            <span>Allow typing the 6-digit code when the camera does not work</span>
+          </label>
+          <label className="hd-form-row">
+            <input type="checkbox" checked={form.requireQr} onChange={(e) => setForm((f) => ({ ...f, requireQr: e.target.checked }))} />
+            <span>New payments must be released by scanning (turn off to bring back the manual confirm button)</span>
+          </label>
+          {settings && (
+            <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--color-muted)' }}>
+              Payments made before {fmtDate(settings.launchedAt)} keep the manual confirm button.
+            </p>
+          )}
+          <textarea
+            rows={2}
+            maxLength={300}
+            placeholder="Reason (required, saved in the activity log)"
+            value={form.reason}
+            onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
+            style={{ marginBottom: 10 }}
           />
-          <span>minutes (2 to 60)</span>
-        </div>
-        <label className="hd-form-row">
-          <input type="checkbox" checked={form.codeFallback} onChange={(e) => setForm((f) => ({ ...f, codeFallback: e.target.checked }))} />
-          <span>Allow typing the 6-digit code when the camera does not work</span>
-        </label>
-        <label className="hd-form-row">
-          <input type="checkbox" checked={form.requireQr} onChange={(e) => setForm((f) => ({ ...f, requireQr: e.target.checked }))} />
-          <span>New payments must be released by scanning (turn off to bring back the manual confirm button)</span>
-        </label>
-        {settings && (
-          <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--color-muted)' }}>
-            Payments made before {fmtDate(settings.launchedAt)} keep the manual confirm button.
-          </p>
-        )}
-        <textarea
-          rows={2}
-          maxLength={300}
-          placeholder="Reason (required, saved in the activity log)"
-          value={form.reason}
-          onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
-          style={{ marginBottom: 10 }}
-        />
-        <button type="submit" disabled={saving || form.reason.trim().length < 3} style={btn('primary', { padding: '9px 16px' })}>
-          {saving ? 'Saving...' : 'Save settings'}
-        </button>
-      </form>
+          <button type="submit" disabled={saving || form.reason.trim().length < 3} style={btn('primary', { padding: '9px 16px' })}>
+            {saving ? 'Saving...' : 'Save settings'}
+          </button>
+        </form>
+      )}
 
       <div className="hd-card" style={{ paddingBottom: 4 }}>
         <h3>Handovers</h3>

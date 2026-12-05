@@ -152,7 +152,7 @@ function App() {
             <Route path="/admin/users" element={<AdminRoute permission="users.manage"><Users /></AdminRoute>} />
             <Route path="/admin/verification" element={<AdminRoute permission="verification.manage"><VerificationQueue /></AdminRoute>} />
             <Route path="/admin/listings" element={<AdminRoute permission="listings.manage"><Listings /></AdminRoute>} />
-            <Route path="/admin/flagged" element={<AdminRoute permission="listings.manage"><FlaggedQueue /></AdminRoute>} />
+            <Route path="/admin/flagged" element={<AdminRoute permission="flagged.manage"><FlaggedQueue /></AdminRoute>} />
             <Route path="/admin/payments" element={<AdminRoute permission="payments.view"><Payments /></AdminRoute>} />
             <Route path="/admin/finance" element={<AdminRoute permission="finance.view"><Finance /></AdminRoute>} />
             <Route path="/admin/blacklist" element={<AdminRoute permission="blacklist.manage"><BlacklistManager /></AdminRoute>} />
@@ -162,8 +162,8 @@ function App() {
             <Route path="/admin/safe-zones" element={<AdminRoute permission="safezones.manage"><SafeZones /></AdminRoute>} />
             <Route path="/admin/activity" element={<AdminRoute permission="audit.view"><Activity /></AdminRoute>} />
             <Route path="/admin/reports" element={<AdminRoute permission="reports.manage"><Reports /></AdminRoute>} />
-            <Route path="/admin/reviews" element={<AdminRoute permission="reports.manage"><Reviews /></AdminRoute>} />
-            <Route path="/admin/blocks" element={<AdminRoute permission="reports.manage"><Blocks /></AdminRoute>} />
+            <Route path="/admin/reviews" element={<AdminRoute permission="reviews.manage"><Reviews /></AdminRoute>} />
+            <Route path="/admin/blocks" element={<AdminRoute permission="blocks.view"><Blocks /></AdminRoute>} />
             <Route path="/admin/requests" element={<AdminRoute permission="requests.manage"><AdminRequests /></AdminRoute>} />
             <Route path="/admin/handovers" element={<AdminRoute permission="handovers.view"><AdminHandovers /></AdminRoute>} />
             <Route path="/admin/listing-stats" element={<AdminRoute permission="listingstats.view"><AdminListingStats /></AdminRoute>} />
