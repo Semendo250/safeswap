@@ -5,6 +5,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ChatAssistant from './components/ChatAssistant';
 import InstallPrompt from './components/InstallPrompt';
+import AccessNotice from './components/admin/AccessNotice';
 import Landing from './pages/Landing';
 import Browse from './pages/Browse';
 import Login from './pages/Login';
@@ -103,20 +104,16 @@ function StudentOnly({ children }) {
 // Courtesy guard for admin pages. The server is the real protection: every admin API
 // route checks the permission again, so changing this file can never grant access.
 function AdminRoute({ permission, children }) {
-  const { user, loading, hasPermission } = useContext(AuthContext);
+  const { user, loading, hasPermission, accessRevoked } = useContext(AuthContext);
   if (loading) return null;
-  if (!user || user.role !== 'admin') return <Navigate to="/" replace />;
+  if (!user) return <Navigate to="/" replace />;
+  // Someone whose admin access was removed sees one clear message instead of a page full of errors
+  if (user.role !== 'admin') {
+    return accessRevoked ? <AccessNotice variant="revoked" /> : <Navigate to="/" replace />;
+  }
   // A profile saved before this update has no permissions yet. Wait for the fresh one.
   if (!Array.isArray(user.permissions)) return null;
-  if (!user.adminRole) {
-    return (
-      <div style={{ padding: '24px 16px', maxWidth: 520 }}>
-        <p style={{ margin: 0, fontSize: 14, color: 'var(--color-warning)' }}>
-          Your admin role is not set. Ask the owner to assign one.
-        </p>
-      </div>
-    );
-  }
+  if (!user.adminRole) return <AccessNotice variant="norole" />;
   if (permission && !hasPermission(permission)) {
     return <Navigate to="/admin" replace state={{ denied: true }} />;
   }

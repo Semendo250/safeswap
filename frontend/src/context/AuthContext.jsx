@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect } from 'react';
+import { createContext, useState, useEffect, useRef } from 'react';
 import socket from '../socket';
 import api from '../api/axios';
 import { requestPushToken, getNotificationPermission } from '../firebase';
@@ -8,6 +8,11 @@ export const AuthContext = createContext(null);
 
 const PUSH_TOKEN_KEY = 'safeswap_push_token';
 const USER_KEY = 'safeswap_user';
+const REVOKED_KEY = 'safeswap_admin_revoked';
+
+// The two answers the server gives when someone is not (or no longer) an admin
+const ADMIN_REQUIRED = 'Admin access required';
+const ROLE_NOT_SET = 'Your admin role is not set. Ask the owner to assign one.';
 
 function readSavedPushToken() {
   try {
@@ -45,6 +50,25 @@ function saveCachedUser(value) {
   }
 }
 
+// Remembers that this person used to be an admin and lost the access, so the "access removed"
+// message still shows after a page refresh
+function readRevoked() {
+  try {
+    return localStorage.getItem(REVOKED_KEY) === '1';
+  } catch (err) {
+    return false;
+  }
+}
+
+function saveRevoked(flag) {
+  try {
+    if (flag) localStorage.setItem(REVOKED_KEY, '1');
+    else localStorage.removeItem(REVOKED_KEY);
+  } catch (err) {
+    // storage blocked, the message just will not survive a refresh
+  }
+}
+
 // Attach the saved login token immediately, when the app loads. Without this, pages that
 // fetch data as soon as they open (Admin, Profile, Inbox) send their request before
 // AuthProvider's effect runs, and fail with 401 after a refresh.
@@ -59,13 +83,32 @@ export function AuthProvider({ children }) {
   // Only wait for the server when there is a login to check and no saved profile to show meanwhile
   const [loading, setLoading] = useState(() => !!savedToken && !readCachedUser());
   const [pushToken, setPushToken] = useState(readSavedPushToken);
+  const [accessRevoked, setAccessRevoked] = useState(() => (savedToken ? readRevoked() : false));
+
+  const userRef = useRef(user);
+  userRef.current = user;
+  const checkingRef = useRef(false);
+
+  // Takes the fresh profile from the server. Someone who was an admin and no longer is has had
+  // their access removed: remember that, so the admin pages show a clear message.
+  function applyFreshUser(next) {
+    const prev = userRef.current;
+    if (next && next.role === 'admin') {
+      setAccessRevoked(false);
+      saveRevoked(false);
+    } else if (prev && prev.role === 'admin') {
+      setAccessRevoked(true);
+      saveRevoked(true);
+    }
+    setUser(next);
+  }
 
   useEffect(() => {
     if (token) {
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
       socket.connect();
       api.get('/auth/me')
-        .then((res) => setUser(res.data))
+        .then((res) => applyFreshUser(res.data))
         .catch((err) => {
           const status = err.response && err.response.status;
           // Only an answer of "not logged in" ends the session. A sleeping server or a bad
@@ -82,7 +125,32 @@ export function AuthProvider({ children }) {
       setLoading(false);
     }
     return () => socket.disconnect();
-  }, [token]);
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // When an admin page request is refused because the person is no longer an admin (or has no
+  // role), ask the server who they are now. One check at a time, even if many requests fail together.
+  useEffect(() => {
+    const id = api.interceptors.response.use(
+      (res) => res,
+      (err) => {
+        const status = err.response && err.response.status;
+        const url = String((err.config && err.config.url) || '');
+        const message = err.response && err.response.data && err.response.data.error;
+        const lostAccess = status === 403 && url.includes('/admin') && (message === ADMIN_REQUIRED || message === ROLE_NOT_SET);
+        if (lostAccess && !checkingRef.current) {
+          checkingRef.current = true;
+          api.get('/auth/me')
+            .then((res) => applyFreshUser(res.data))
+            .catch(() => {})
+            .finally(() => {
+              checkingRef.current = false;
+            });
+        }
+        return Promise.reject(err);
+      }
+    );
+    return () => api.interceptors.response.eject(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the saved profile in step with the logged-in user (and clear it on logout)
   useEffect(() => {
@@ -132,6 +200,8 @@ export function AuthProvider({ children }) {
   }
 
   function login(userData, jwt) {
+    setAccessRevoked(false);
+    saveRevoked(false);
     setUser(userData);
     setToken(jwt);
     localStorage.setItem('token', jwt);
@@ -147,6 +217,8 @@ export function AuthProvider({ children }) {
     savePushToken(null);
     setPushToken(null);
 
+    setAccessRevoked(false);
+    saveRevoked(false);
     setUser(null);
     setToken(null);
     localStorage.removeItem('token');
@@ -170,7 +242,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, token, login, logout, updateUser, enablePush, loading, hasPermission }}
+      value={{ user, token, login, logout, updateUser, enablePush, loading, hasPermission, accessRevoked }}
     >
       {children}
     </AuthContext.Provider>

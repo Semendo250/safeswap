@@ -16,11 +16,20 @@ const GREETING_SW = {
   greeting: true,
 };
 
-const ADMIN_GREETING = {
-  role: 'assistant',
-  text: "Hi admin! I'm the SafeSwap Assistant in admin mode. Ask what needs your attention, get a money overview, paste an ID to look it up, get a review checklist, or have me draft a reply. I can only read and suggest. You take the actions.",
-  greeting: true,
-};
+const ROLE_LABELS = { owner: 'Owner', moderator: 'Moderator', finance: 'Finance', support: 'Support' };
+
+// The admin greeting names the admin's role, so it is clear what the assistant will show them
+function adminGreeting(user) {
+  const role = user && user.adminRole;
+  const label = role ? ROLE_LABELS[role] || role.charAt(0).toUpperCase() + role.slice(1) : '';
+  return {
+    role: 'assistant',
+    text: `Hi admin! I'm the SafeSwap Assistant in admin mode.${
+      label ? ` You are signed in with the ${label} role, so I only show what that role can see.` : ''
+    } Ask what needs your attention, ask "what is my role?", paste an ID to look it up, or have me draft a reply. I can only read and suggest. You take the actions.`,
+    greeting: true,
+  };
+}
 
 const SUGGESTIONS = [
   'How do I buy?',
@@ -38,19 +47,29 @@ const SUGGESTIONS_SW = [
   'Nani alitengeneza SafeSwap?',
 ];
 
-const ADMIN_SUGGESTIONS = [
-  'What needs my attention?',
-  'Money overview',
-  'How do I review verifications?',
-  'Draft a reply to a complaint',
-  'Draft a broadcast announcement',
+// Admin shortcuts. perms = the permissions that unlock a shortcut (any one is enough).
+// No perms means every admin sees it. The server checks the same permissions again when a
+// shortcut is sent, so a hidden shortcut can never be used to get around a role.
+const ADMIN_SHORTCUTS = [
+  { text: 'What needs my attention?', perms: [] },
+  { text: 'What is my role?', perms: [] },
+  { text: 'Money overview', perms: ['finance.view', 'payments.view'] },
+  { text: 'Flagged queue', perms: ['flagged.manage'] },
+  { text: 'Complaints waiting for me', perms: ['complaints.manage'] },
+  { text: 'Verifications waiting', perms: ['verification.manage'] },
+  { text: 'Open reports', perms: ['reports.manage'] },
+  { text: 'Held payments', perms: ['finance.view', 'payments.view'] },
+  { text: 'Payouts to send', perms: ['finance.view'] },
+  { text: 'Draft a reply to a complaint', perms: ['complaints.manage'] },
+  { text: 'Draft a broadcast announcement', perms: ['broadcast.manage'] },
 ];
+const MAX_CHIPS = 8;
 
 const KEY_USER = 'sw_assistant_chat';
 const KEY_ADMIN = 'sw_assistant_chat_admin';
 const MAX_LEN = 500;
 
-function loadSaved(isAdmin) {
+function loadSaved(isAdmin, user) {
   try {
     const raw = sessionStorage.getItem(isAdmin ? KEY_ADMIN : KEY_USER);
     if (raw) {
@@ -60,7 +79,7 @@ function loadSaved(isAdmin) {
   } catch (e) {
     // storage unavailable, start fresh
   }
-  return [isAdmin ? ADMIN_GREETING : GREETING];
+  return [isAdmin ? adminGreeting(user) : GREETING];
 }
 
 function isPhoneScreen() {
@@ -115,19 +134,21 @@ function CopyBtn({ text }) {
 
 export default function ChatAssistant() {
   const { pathname } = useLocation();
-  const { user } = useContext(AuthContext);
+  const { user, hasPermission } = useContext(AuthContext);
   const isAdmin = user?.role === 'admin';
+  const adminRole = isAdmin ? user?.adminRole || '' : '';
   const { lang, t } = useT();
   const storageKey = isAdmin ? KEY_ADMIN : KEY_USER;
 
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState(() => loadSaved(isAdmin));
+  const [messages, setMessages] = useState(() => loadSaved(isAdmin, user));
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const panelRef = useRef(null);
   const prevAdmin = useRef(isAdmin);
+  const prevRole = useRef(adminRole);
 
   // On the chat page the send box sits at the bottom, so lift the bubble above it
   const onChatPage = pathname.startsWith('/chat');
@@ -138,9 +159,10 @@ export default function ChatAssistant() {
     setOpen(false);
   }, [pathname]);
 
-  // Logging in or out as admin switches to a separate chat, and the admin chat is wiped on leaving
+  // Logging in or out as admin, or an admin's role changing, starts a fresh chat.
+  // The admin chat is wiped on leaving, so one role's answers never carry over to another.
   useEffect(() => {
-    if (prevAdmin.current === isAdmin) return;
+    if (prevAdmin.current === isAdmin && prevRole.current === adminRole) return;
     if (prevAdmin.current) {
       try {
         sessionStorage.removeItem(KEY_ADMIN);
@@ -149,18 +171,19 @@ export default function ChatAssistant() {
       }
     }
     prevAdmin.current = isAdmin;
-    setMessages(loadSaved(isAdmin));
+    prevRole.current = adminRole;
+    setMessages(loadSaved(isAdmin, user));
     setInput('');
-  }, [isAdmin]);
+  }, [isAdmin, adminRole]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // An untouched greeting follows the chosen language
   useEffect(() => {
     setMessages((prev) =>
       prev.length <= 1 && prev[0] && prev[0].greeting
-        ? [isAdmin ? ADMIN_GREETING : lang === 'sw' ? GREETING_SW : GREETING]
+        ? [isAdmin ? adminGreeting(user) : lang === 'sw' ? GREETING_SW : GREETING]
         : prev
     );
-  }, [lang, isAdmin]);
+  }, [lang, isAdmin, adminRole]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     try {
@@ -266,11 +289,17 @@ export default function ChatAssistant() {
   }
 
   function newChat() {
-    setMessages([isAdmin ? ADMIN_GREETING : lang === 'sw' ? GREETING_SW : GREETING]);
+    setMessages([isAdmin ? adminGreeting(user) : lang === 'sw' ? GREETING_SW : GREETING]);
     setInput('');
   }
 
-  const chips = isAdmin ? ADMIN_SUGGESTIONS : lang === 'sw' ? SUGGESTIONS_SW : SUGGESTIONS;
+  // Admins only get the shortcuts their role can use
+  const adminChips = ADMIN_SHORTCUTS.filter(
+    (s) => s.perms.length === 0 || s.perms.some((p) => hasPermission(p))
+  )
+    .slice(0, MAX_CHIPS)
+    .map((s) => s.text);
+  const chips = isAdmin ? adminChips : lang === 'sw' ? SUGGESTIONS_SW : SUGGESTIONS;
 
   return (
     <>
