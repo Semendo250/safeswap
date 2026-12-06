@@ -14,17 +14,59 @@ function statusLabel(l) {
   return 'Not available';
 }
 
+const PROTECTED_TEXT = 'Pay through SafeSwap and your money is held until you confirm the handover.';
+
+const protectedStyle = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 4,
+  padding: '2px 8px',
+  borderRadius: 999,
+  fontSize: 11,
+  fontWeight: 600,
+  lineHeight: 1.4,
+  whiteSpace: 'nowrap',
+  background: 'var(--color-success-bg)',
+  color: 'var(--color-success)',
+};
+
+// The small green shield shown on listings that are still for sale
+function ProtectedBadge() {
+  return (
+    <span style={protectedStyle} title={PROTECTED_TEXT}>
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+      SafeSwap Protected
+    </span>
+  );
+}
+
 // variant "row" is the compact list row (Saved, seller profiles, your listings).
 // variant "card" is the big photo card used on Browse.
-export default function ListingCard({ listing, onFavoriteChange, variant = 'row' }) {
+// protectedBadge={false} hides the "SafeSwap Protected" badge.
+export default function ListingCard({ listing, onFavoriteChange, variant = 'row', protectedBadge = true }) {
   const { user } = useContext(AuthContext);
   const low = useLowData();
-    const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const own = user && listing.seller && String(listing.seller._id) === String(user.id);
   const showHeart = user?.role !== 'admin' && !own;
   const unavailable = statusLabel(listing);
   const verified = listing.category === 'phone' && listing.imeiStatus === 'clean';
   const showFee = own && (!listing.status || listing.status === 'active');
+  // Only listings that are still for sale are protected
+  const showProtected = protectedBadge && !unavailable;
 
   const heart = showHeart ? (
     <FavoriteButton
@@ -63,6 +105,11 @@ export default function ListingCard({ listing, onFavoriteChange, variant = 'row'
             <span className="lc-seller">{listing.seller?.fullName}</span>
             {verified && <span className="badge badge-gold">Verified</span>}
           </div>
+          {showProtected && (
+            <div style={{ marginTop: 6 }}>
+              <ProtectedBadge />
+            </div>
+          )}
           {showFee && <FeePreview category={listing.category} amount={listing.price} compact />}
         </div>
       </Link>
@@ -83,6 +130,7 @@ export default function ListingCard({ listing, onFavoriteChange, variant = 'row'
           <span style={{ fontWeight: 600 }}>{listing.title}</span>
           {verified && <span className="badge badge-gold">Verified</span>}
           {unavailable && <span className="badge">{unavailable}</span>}
+          {showProtected && <ProtectedBadge />}
         </div>
         <p style={{ margin: '3px 0 0', fontSize: '13px', color: 'var(--color-muted)' }}>
           KES {Number(listing.price).toLocaleString()} &middot; {listing.seller?.fullName}
