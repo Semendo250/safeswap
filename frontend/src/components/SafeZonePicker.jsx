@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axios';
+import { useT } from '../i18n/LanguageContext';
 
 // Shown if the server can't be reached, so the picker never comes up empty
 const FALLBACK_ZONES = ['Library entrance', 'Main gate', 'Student center', 'Hostel common room'];
